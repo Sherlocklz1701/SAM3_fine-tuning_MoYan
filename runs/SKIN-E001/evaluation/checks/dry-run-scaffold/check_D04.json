@@ -1,0 +1,8 @@
+{
+  "check_id": "D04",
+  "description": "训练增强/伪标签来源核对",
+  "detail": {},
+  "evidence": [],
+  "reason": "split_manifest 不存在或为占位，无法核对 D04",
+  "status": "not_run"
+}

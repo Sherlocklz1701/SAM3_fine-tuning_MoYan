@@ -1,0 +1,67 @@
+{
+  "schema_version": "1.0",
+  "experiment_id": "SKIN-E001",
+  "round": 1,
+  "pipeline_mode": "detector_box_to_sam3",
+  "focus_class": "blackheads",
+  "freeze_time": "2026-11-05T10:21:00+08:00",
+  "status": "frozen_0.1.0_draft_for_round_start",
+
+  "frozen_documents": [
+    {"path": "AGENTS.md", "version": "0.1.0", "sha256": "eb9f9e25110a064d7b5b6582f835eb3a8c1f826034368952ee34f8c2e1e438a0", "role_access": "all"},
+    {"path": "SOUL.md", "version": "0.1.0", "sha256": "aab3aeaa5d21269db908349b46144ac4800d3da19ec9d7cfe28c734a77a12ca8", "role_access": "all"},
+    {"path": "README.md", "version": "0.1.0", "sha256": "454305ceb401c8c393d1b27afdbb2d12685d288d8039456b0463c85ae253565e", "role_access": "manager"},
+    {"path": "roles/manager.md", "version": "0.1.0", "sha256": "08df47b8cb053eb5e007eb163e3d9f7d77df52a7264d5631678a492062f83fde", "role_access": "manager"},
+    {"path": "roles/trainer.md", "version": "0.1.0", "sha256": "55df1602c2523d2d31810036221e4864ad70fe727dec9ccb3a91f9eb965d58f3", "role_access": "trainer"},
+    {"path": "roles/evaluator.md", "version": "0.1.0", "sha256": "de86791967bc55c757630e5047128cc802cfb6330a3f6770266121fc68d46c0c", "role_access": "evaluator"},
+    {"path": "EXPERIMENT.md", "version": "0.1.0", "sha256": "3d22d8acc70193d984c5818aaa73d306c4605f454fefa9b0e2379dcc3ce4d28c", "role_access": "manager_trainer_evaluator", "frozen_copy": "runs/SKIN-E001/spec/EXPERIMENT-0.1.0.md"},
+    {"path": "EVALUATION.md", "version": "0.1.0", "sha256": "fea418e6171a6357b6231cc290cf6f9be90531049abd02c59ccd37e76be80d60", "role_access": "manager_trainer_evaluator", "frozen_copy": "runs/SKIN-E001/spec/EVALUATION-0.1.0.md"},
+    {"path": "REPORT_POLICY.md", "version": "0.1.0", "sha256": "41640f2706692b8bc84e1855f0592bdbeb4c55841df6f3c6bebe3b3b45dd55f1", "role_access": "on_report_tasks"},
+    {"path": "数据集核查与首轮实验.md", "version": "evidence_record", "sha256": "cc988933538a03fb91be41a95e92fccb62d822dd2e32f087f7e4dbe5bb273e9e", "role_access": "manager_only"}
+  ],
+
+  "runtime_pending": {
+    "docker_endpoint": null,
+    "image_digest": null,
+    "container_workdir": null,
+    "readonly_data_mount": null,
+    "writable_code_mount": null,
+    "writable_run_mount": null,
+    "gpu_device": "4090 (user-managed host)",
+    "raw_dataset": "PENDING_USER_UPLOAD_TO_4090 — 用户自行上传原始数据集到 4090 机器；就位后绑定 raw_manifest_sha256 与只读挂载路径再执行 E0",
+    "permission_policy_ref": null
+  },
+
+  "handoff_current": {
+    "schema_version": "1.0",
+    "experiment_id": "SKIN-E001",
+    "task_id": "SKIN-E001-E0-AUDIT",
+    "role": "trainer",
+    "idempotency_key": "SKIN-E001-E0-AUDIT-prep-1",
+    "objective": "E0 数据审查：先在数据未就位前提建立可复现审查脚手架（清单/校验/隔离/分组/划分/覆盖统计，对应 EVALUATION.md D01-D06），数据经 4090 上传就位后执行真实审查",
+    "loaded_documents": [],
+    "input_refs": [],
+    "protocol_versions": {"experiment": "0.1.0", "evaluation": "0.1.0"},
+    "write_scope": ["runs/SKIN-E001/"],
+    "budget": {"wall_time_minutes": null, "gpu_hours": null, "max_attempts": 1},
+    "expected_artifacts": ["dataset_audit", "quarantine_manifest", "source_groups", "split_manifest", "coverage_stats", "audit_scripts"],
+    "acceptance_checks": ["EVALUATION.md:D01", "EVALUATION.md:D02", "EVALUATION.md:D03", "EVALUATION.md:D04", "EVALUATION.md:D05", "EVALUATION.md:D06"]
+  },
+
+  "execution_hold": {
+    "status": "paused_by_user",
+    "reason": "用户要求先不执行任务，仅完成三 Agent 接线；等用户提供数据集地址与训练（4090）地址后再派发 E0",
+    "set_at": "2026-11-05T10:34:00+08:00",
+    "pending_user_input": ["dataset_address", "training_host_address (docker/gpu/readonly_data_mount/writable_mounts)"]
+  },
+
+  "status_board_round1": {
+    "execution_status": "not_started",
+    "detection_status": "not_assessed",
+    "mask_quality_status": "not_assessed",
+    "target_domain_status": "not_assessed",
+    "report_status": "not_assessed",
+    "product_status": "not_ready",
+    "comparison_to_baseline": "not_available"
+  }
+}

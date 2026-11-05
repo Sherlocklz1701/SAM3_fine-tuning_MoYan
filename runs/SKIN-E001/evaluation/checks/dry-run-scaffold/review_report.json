@@ -1,0 +1,57 @@
+{
+  "artifact_availability": "missing=['dataset_audit.json', 'quarantine_manifest.json', 'source_groups.json', 'split_manifest.json', 'coverage_stats.json'] placeholder=[]",
+  "checks": [
+    {
+      "check_id": "D01",
+      "description": "数据有效性核对",
+      "detail": {},
+      "evidence": [],
+      "reason": "dataset_audit 不存在或为占位，无法核对 D01",
+      "status": "not_run"
+    },
+    {
+      "check_id": "D02",
+      "description": "区域框/粒度不明整图隔离核对",
+      "detail": {},
+      "evidence": [],
+      "reason": "quarantine_manifest 不存在或为占位，无法核对 D02",
+      "status": "not_run"
+    },
+    {
+      "check_id": "D03",
+      "description": "来源组不跨集合核对",
+      "detail": {},
+      "evidence": [],
+      "reason": "source_groups、split_manifest 不存在或为占位，无法核对 D03",
+      "status": "not_run"
+    },
+    {
+      "check_id": "D04",
+      "description": "训练增强/伪标签来源核对",
+      "detail": {},
+      "evidence": [],
+      "reason": "split_manifest 不存在或为占位，无法核对 D04",
+      "status": "not_run"
+    },
+    {
+      "check_id": "D05",
+      "description": "标注完整性与负例资格核对",
+      "detail": {},
+      "evidence": [],
+      "reason": "dataset_audit 不存在或为占位，无法核对 D05",
+      "status": "not_run"
+    },
+    {
+      "check_id": "D06",
+      "description": "覆盖统计复现与冻结清单哈希",
+      "detail": {},
+      "evidence": [],
+      "reason": "dataset_audit、split_manifest、coverage_stats 不存在或为占位，无法核对 D06",
+      "status": "not_run"
+    }
+  ],
+  "experiment_id": "SKIN-E001",
+  "reviewed_at": null,
+  "role": "evaluator",
+  "task_id": "SKIN-E001-E0-REVIEW"
+}

@@ -1,0 +1,8 @@
+{
+  "check_id": "D05",
+  "description": "标注完整性与负例资格核对",
+  "detail": {},
+  "evidence": [],
+  "reason": "dataset_audit 不存在或为占位，无法核对 D05",
+  "status": "not_run"
+}
