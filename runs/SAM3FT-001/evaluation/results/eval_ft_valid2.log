@@ -1,0 +1,1386 @@
+/root/miniconda3/envs/uly/lib/python3.12/site-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+###################### Train App Config ####################
+paths:
+  roboflow_vl_100_root: /root/data/sam3_vl
+  experiment_log_dir: /root/runs/sam3ft-muntrungca-eval/valid_ft
+  bpe_path: /root/sam3-main/sam3/assets/bpe_simple_vocab_16e6.txt.gz
+roboflow_train:
+  num_images: null
+  supercategory: mun-trung-ca
+  train_transforms:
+  - _target_: sam3.train.transforms.basic_for_api.ComposeAPI
+    transforms:
+    - _target_: sam3.train.transforms.filter_query_transforms.FlexibleFilterFindGetQueries
+      query_filter:
+        _target_: sam3.train.transforms.filter_query_transforms.FilterCrowds
+    - _target_: sam3.train.transforms.point_sampling.RandomizeInputBbox
+      box_noise_std: 0.1
+      box_noise_max: 20
+    - _target_: sam3.train.transforms.segmentation.DecodeRle
+    - _target_: sam3.train.transforms.basic_for_api.RandomResizeAPI
+      sizes:
+        _target_: sam3.train.transforms.basic.get_random_resize_scales
+        size: ${scratch.resolution}
+        min_size: 480
+        rounded: false
+      max_size:
+        _target_: sam3.train.transforms.basic.get_random_resize_max_size
+        size: ${scratch.resolution}
+      square: true
+      consistent_transform: ${scratch.consistent_transform}
+    - _target_: sam3.train.transforms.basic_for_api.PadToSizeAPI
+      size: ${scratch.resolution}
+      consistent_transform: ${scratch.consistent_transform}
+    - _target_: sam3.train.transforms.basic_for_api.ToTensorAPI
+    - _target_: sam3.train.transforms.filter_query_transforms.FlexibleFilterFindGetQueries
+      query_filter:
+        _target_: sam3.train.transforms.filter_query_transforms.FilterEmptyTargets
+    - _target_: sam3.train.transforms.basic_for_api.NormalizeAPI
+      mean: ${scratch.train_norm_mean}
+      std: ${scratch.train_norm_std}
+    - _target_: sam3.train.transforms.filter_query_transforms.FlexibleFilterFindGetQueries
+      query_filter:
+        _target_: sam3.train.transforms.filter_query_transforms.FilterEmptyTargets
+  - _target_: sam3.train.transforms.filter_query_transforms.FlexibleFilterFindGetQueries
+    query_filter:
+      _target_: sam3.train.transforms.filter_query_transforms.FilterFindQueriesWithTooManyOut
+      max_num_objects: ${scratch.max_ann_per_img}
+  val_transforms:
+  - _target_: sam3.train.transforms.basic_for_api.ComposeAPI
+    transforms:
+    - _target_: sam3.train.transforms.basic_for_api.RandomResizeAPI
+      sizes: ${scratch.resolution}
+      max_size:
+        _target_: sam3.train.transforms.basic.get_random_resize_max_size
+        size: ${scratch.resolution}
+      square: true
+      consistent_transform: false
+    - _target_: sam3.train.transforms.basic_for_api.ToTensorAPI
+    - _target_: sam3.train.transforms.basic_for_api.NormalizeAPI
+      mean: ${scratch.train_norm_mean}
+      std: ${scratch.train_norm_std}
+  loss:
+    _target_: sam3.train.loss.sam3_loss.Sam3LossWrapper
+    matcher: ${scratch.matcher}
+    o2m_weight: 2.0
+    o2m_matcher:
+      _target_: sam3.train.matcher.BinaryOneToManyMatcher
+      alpha: 0.3
+      threshold: 0.4
+      topk: 4
+    use_o2m_matcher_on_o2m_aux: false
+    loss_fns_find:
+    - _target_: sam3.train.loss.loss_fns.Boxes
+      weight_dict:
+        loss_bbox: 5.0
+        loss_giou: 2.0
+    - _target_: sam3.train.loss.loss_fns.IABCEMdetr
+      weak_loss: false
+      weight_dict:
+        loss_ce: 20.0
+        presence_loss: 20.0
+      pos_weight: 10.0
+      alpha: 0.25
+      gamma: 2
+      use_presence: true
+      pos_focal: false
+      pad_n_queries: 200
+      pad_scale_pos: 1.0
+    loss_fn_semantic_seg: null
+    scale_by_find_batch_size: ${scratch.scale_by_find_batch_size}
+scratch:
+  enable_segmentation: false
+  d_model: 256
+  pos_embed:
+    _target_: sam3.model.position_encoding.PositionEmbeddingSine
+    num_pos_feats: ${scratch.d_model}
+    normalize: true
+    scale: null
+    temperature: 10000
+  use_presence_eval: true
+  original_box_postprocessor:
+    _target_: sam3.eval.postprocessors.PostProcessImage
+    max_dets_per_img: -1
+    use_original_ids: true
+    use_original_sizes_box: true
+    use_presence: ${scratch.use_presence_eval}
+  matcher:
+    _target_: sam3.train.matcher.BinaryHungarianMatcherV2
+    focal: true
+    cost_class: 2.0
+    cost_bbox: 5.0
+    cost_giou: 2.0
+    alpha: 0.25
+    gamma: 2
+    stable: false
+  scale_by_find_batch_size: true
+  resolution: 1008
+  consistent_transform: false
+  max_ann_per_img: 200
+  train_norm_mean:
+  - 0.5
+  - 0.5
+  - 0.5
+  train_norm_std:
+  - 0.5
+  - 0.5
+  - 0.5
+  val_norm_mean:
+  - 0.5
+  - 0.5
+  - 0.5
+  val_norm_std:
+  - 0.5
+  - 0.5
+  - 0.5
+  num_train_workers: 0
+  num_val_workers: 0
+  max_data_epochs: 20
+  target_epoch_size: 700
+  hybrid_repeats: 1
+  context_length: 2
+  gather_pred_via_filesys: false
+  lr_scale: 0.1
+  lr_transformer: ${times:8e-4,${scratch.lr_scale}}
+  lr_vision_backbone: ${times:2.5e-4,${scratch.lr_scale}}
+  lr_language_backbone: ${times:5e-5,${scratch.lr_scale}}
+  lrd_vision_backbone: 0.9
+  wd: 0.1
+  scheduler_timescale: 20
+  scheduler_warmup: 20
+  scheduler_cooldown: 20
+  val_batch_size: 1
+  collate_fn_val:
+    _target_: sam3.train.data.collator.collate_fn_api
+    _partial_: true
+    repeats: ${scratch.hybrid_repeats}
+    dict_key: roboflow100
+    with_seg_masks: ${scratch.enable_segmentation}
+  gradient_accumulation_steps: 1
+  train_batch_size: 1
+  collate_fn:
+    _target_: sam3.train.data.collator.collate_fn_api
+    _partial_: true
+    repeats: ${scratch.hybrid_repeats}
+    dict_key: all
+    with_seg_masks: ${scratch.enable_segmentation}
+trainer:
+  _target_: sam3.train.trainer.Trainer
+  skip_saving_ckpts: true
+  empty_gpu_mem_cache_after_eval: true
+  skip_first_val: true
+  max_epochs: 8
+  accelerator: cuda
+  seed_value: 123
+  val_epoch_freq: 10
+  mode: val
+  gradient_accumulation_steps: ${scratch.gradient_accumulation_steps}
+  distributed:
+    backend: nccl
+    find_unused_parameters: true
+    gradient_as_bucket_view: true
+  loss:
+    all: ${roboflow_train.loss}
+    default:
+      _target_: sam3.train.loss.sam3_loss.DummyLoss
+  data:
+    train:
+      _target_: sam3.train.data.torch_dataset.TorchDataset
+      dataset:
+        _target_: sam3.train.data.sam3_image_dataset.Sam3ImageDataset
+        limit_ids: ${roboflow_train.num_images}
+        transforms: ${roboflow_train.train_transforms}
+        load_segmentation: ${scratch.enable_segmentation}
+        max_ann_per_img: 500000
+        multiplier: 1
+        max_train_queries: 50000
+        max_val_queries: 50000
+        training: true
+        use_caching: false
+        img_folder: ${paths.roboflow_vl_100_root}/${roboflow_train.supercategory}/train/
+        ann_file: ${paths.roboflow_vl_100_root}/${roboflow_train.supercategory}/train/_annotations.coco.json
+      shuffle: true
+      batch_size: ${scratch.train_batch_size}
+      num_workers: ${scratch.num_train_workers}
+      pin_memory: true
+      drop_last: true
+      collate_fn: ${scratch.collate_fn}
+    val:
+      _target_: sam3.train.data.torch_dataset.TorchDataset
+      dataset:
+        _target_: sam3.train.data.sam3_image_dataset.Sam3ImageDataset
+        load_segmentation: ${scratch.enable_segmentation}
+        coco_json_loader:
+          _target_: sam3.train.data.coco_json_loaders.COCO_FROM_JSON
+          include_negatives: true
+          category_chunk_size: 2
+          _partial_: true
+        img_folder: ${paths.roboflow_vl_100_root}/${roboflow_train.supercategory}/valid/
+        ann_file: ${paths.roboflow_vl_100_root}/${roboflow_train.supercategory}/valid/_annotations.coco.json
+        transforms: ${roboflow_train.val_transforms}
+        max_ann_per_img: 100000
+        multiplier: 1
+        training: false
+      shuffle: false
+      batch_size: ${scratch.val_batch_size}
+      num_workers: ${scratch.num_val_workers}
+      pin_memory: true
+      drop_last: false
+      collate_fn: ${scratch.collate_fn_val}
+  model:
+    _target_: sam3.model_builder.build_sam3_image_model
+    bpe_path: ${paths.bpe_path}
+    device: cpus
+    eval_mode: true
+    checkpoint_path: /root/runs/sam3ft-muntrungca/final/sam3ft_muntrungca_model_only_detectorized.pth
+    enable_segmentation: ${scratch.enable_segmentation}
+  meters:
+    val:
+      roboflow100:
+        detection:
+          _target_: sam3.eval.coco_writer.PredictionDumper
+          iou_type: bbox
+          dump_dir: ${launcher.experiment_log_dir}/dumps/roboflow/${roboflow_train.supercategory}
+          merge_predictions: true
+          postprocessor: ${scratch.original_box_postprocessor}
+          gather_pred_via_filesys: ${scratch.gather_pred_via_filesys}
+          maxdets: 100
+          pred_file_evaluators:
+          - _target_: sam3.eval.coco_eval_offline.CocoEvaluatorOfflineWithPredFileEvaluators
+            gt_path: ${paths.roboflow_vl_100_root}/${roboflow_train.supercategory}/valid/_annotations.coco.json
+            tide: false
+            iou_type: bbox
+  optim:
+    amp:
+      enabled: true
+      amp_dtype: bfloat16
+    optimizer:
+      _target_: torch.optim.AdamW
+    gradient_clip:
+      _target_: sam3.train.optim.optimizer.GradientClipper
+      max_norm: 0.1
+      norm_type: 2
+    param_group_modifiers:
+    - _target_: sam3.train.optim.optimizer.layer_decay_param_modifier
+      _partial_: true
+      layer_decay_value: ${scratch.lrd_vision_backbone}
+      apply_to: backbone.vision_backbone.trunk
+      overrides:
+      - pattern: '*pos_embed*'
+        value: 1.0
+    options:
+      lr:
+      - scheduler:
+          _target_: sam3.train.optim.schedulers.InverseSquareRootParamScheduler
+          base_lr: ${scratch.lr_transformer}
+          timescale: ${scratch.scheduler_timescale}
+          warmup_steps: ${scratch.scheduler_warmup}
+          cooldown_steps: ${scratch.scheduler_cooldown}
+      - scheduler:
+          _target_: sam3.train.optim.schedulers.InverseSquareRootParamScheduler
+          base_lr: ${scratch.lr_vision_backbone}
+          timescale: ${scratch.scheduler_timescale}
+          warmup_steps: ${scratch.scheduler_warmup}
+          cooldown_steps: ${scratch.scheduler_cooldown}
+        param_names:
+        - backbone.vision_backbone.*
+      - scheduler:
+          _target_: sam3.train.optim.schedulers.InverseSquareRootParamScheduler
+          base_lr: ${scratch.lr_language_backbone}
+          timescale: ${scratch.scheduler_timescale}
+          warmup_steps: ${scratch.scheduler_warmup}
+          cooldown_steps: ${scratch.scheduler_cooldown}
+        param_names:
+        - backbone.language_backbone.*
+      weight_decay:
+      - scheduler:
+          _target_: fvcore.common.param_scheduler.ConstantParamScheduler
+          value: ${scratch.wd}
+      - scheduler:
+          _target_: fvcore.common.param_scheduler.ConstantParamScheduler
+          value: 0.0
+        param_names:
+        - '*bias*'
+        module_cls_names:
+        - torch.nn.LayerNorm
+  checkpoint:
+    save_dir: ${launcher.experiment_log_dir}/checkpoints
+    save_freq: 700
+  logging:
+    tensorboard_writer:
+      _target_: sam3.train.utils.logger.make_tensorboard_logger
+      log_dir: ${launcher.experiment_log_dir}/tensorboard
+      flush_secs: 120
+      should_log: true
+    wandb_writer: null
+    log_dir: ${launcher.experiment_log_dir}/logs/${roboflow_train.supercategory}
+    log_freq: 10
+launcher:
+  num_nodes: 1
+  gpus_per_node: 2
+  experiment_log_dir: ${paths.experiment_log_dir}
+  multiprocessing_context: forkserver
+submitit:
+  account: null
+  partition: null
+  qos: null
+  timeout_hour: 72
+  use_cluster: false
+  cpus_per_task: 10
+  port_range:
+  - 10000
+  - 65000
+  constraint: null
+  job_array:
+    num_tasks: 0
+    task_index: 0
+all_roboflow_supercategories:
+- -grccs
+- zebrasatasturias
+- cod-mw-warzone
+- canalstenosis
+- label-printing-defect-version-2
+- new-defects-in-wood
+- orionproducts
+- aquarium-combined
+- varroa-mites-detection--test-set
+- clashroyalechardetector
+- stomata-cells
+- halo-infinite-angel-videogame
+- pig-detection
+- urine-analysis1
+- aerial-sheep
+- orgharvest
+- actions
+- mahjong
+- liver-disease
+- needle-base-tip-min-max
+- wheel-defect-detection
+- aircraft-turnaround-dataset
+- xray
+- wildfire-smoke
+- spinefrxnormalvindr
+- ufba-425
+- speech-bubbles-detection
+- train
+- pill
+- truck-movement
+- car-logo-detection
+- inbreast
+- sea-cucumbers-new-tiles
+- uavdet-small
+- penguin-finder-seg
+- aerial-airport
+- bibdetection
+- taco-trash-annotations-in-context
+- bees
+- recode-waste
+- screwdetectclassification
+- wine-labels
+- aerial-cows
+- into-the-vale
+- gwhd2021
+- lacrosse-object-detection
+- defect-detection
+- dataconvert
+- x-ray-id
+- ball
+- tube
+- 2024-frc
+- crystal-clean-brain-tumors-mri-dataset
+- grapes-5
+- human-detection-in-floods
+- buoy-onboarding
+- apoce-aerial-photographs-for-object-detection-of-construction-equipment
+- l10ul502
+- floating-waste
+- deeppcb
+- ism-band-packet-detection
+- weeds4
+- invoice-processing
+- thermal-cheetah
+- tomatoes-2
+- marine-sharks
+- peixos-fish
+- sssod
+- aerial-pool
+- countingpills
+- asphaltdistressdetection
+- roboflow-trained-dataset
+- everdaynew
+- underwater-objects
+- soda-bottles
+- dentalai
+- jellyfish
+- deepfruits
+- activity-diagrams
+- circuit-voltages
+- all-elements
+- macro-segmentation
+- exploratorium-daphnia
+- signatures
+- conveyor-t-shirts
+- fruitjes
+- grass-weeds
+- infraredimageofpowerequipment
+- 13-lkc01
+- wb-prova
+- flir-camera-objects
+- paper-parts
+- football-player-detection
+- trail-camera
+- smd-components
+- water-meter
+- nih-xray
+- the-dreidel-project
+- electric-pylon-detection-in-rsi
+- cable-damage
+
+############################################################
+Experiment Log Dir:
+/root/runs/sam3ft-muntrungca-eval/valid_ft
+INFO 2026-11-05 05:51:41,230 train_utils.py: 106: MACHINE SEED: 984
+INFO 2026-11-05 05:51:41,232 train_utils.py: 152: Logging ENV_VARIABLES
+INFO 2026-11-05 05:51:41,232 train_utils.py: 153: CUDA_VISIBLE_DEVICES=0
+HOME=/root
+HYDRA_FULL_ERROR=1
+LANG=C.UTF-8
+LOCAL_RANK=0
+LOGNAME=root
+MASTER_ADDR=localhost
+MASTER_PORT=60138
+MOTD_SHOWN=pam
+OLDPWD=/root
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
+PWD=/root/sam3-main
+RANK=0
+SHELL=/bin/bash
+SHLVL=1
+SSH_CLIENT=10.15.0.1 34138 22
+SSH_CONNECTION=10.15.0.1 34138 10.15.0.2 22
+TOKENIZERS_PARALLELISM=false
+TORCH_NCCL_ASYNC_ERROR_HANDLING=1
+USER=root
+WORLD_SIZE=1
+_=/usr/bin/nohup
+
+INFO 2026-11-05 05:51:41,234 trainer.py:1087: Setting up components: Model, loss, optim, meters etc.
+INFO 2026-11-05 05:51:41,235 logger.py:  62: TensorBoard SummaryWriter instantiated. Files will be stored in: /root/runs/sam3ft-muntrungca-eval/valid_ft/tensorboard
+INFO 2026-11-05 05:52:02,171 trainer.py:1157: ====================
+INFO 2026-11-05 05:52:02,171 trainer.py:1158: Summary for model <class 'sam3.model.sam3_image.Sam3Image'>
+INFO 2026-11-05 05:52:02,176 trainer.py:1159: Model is Sam3Image(
+  (backbone): SAM3VLBackbone(
+    (vision_backbone): Sam3DualViTDetNeck(
+      (trunk): ViT(
+        (patch_embed): PatchEmbed(
+          (proj): Conv2d(3, 1024, kernel_size=(14, 14), stride=(14, 14), bias=False)
+        )
+        (blocks): ModuleList(
+          (0): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): Identity()
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (1): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.003)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (2): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.006)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (3): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.010)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (4): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.013)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (5): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.016)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (6): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.019)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (7): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.023)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (8): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.026)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (9): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.029)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (10): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.032)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (11): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.035)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (12): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.039)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (13): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.042)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (14): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.045)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (15): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.048)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (16): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.052)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (17): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.055)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (18): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.058)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (19): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.061)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (20): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.065)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (21): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.068)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (22): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.071)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (23): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.074)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (24): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.077)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (25): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.081)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (26): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.084)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (27): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.087)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (28): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.090)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (29): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.094)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (30): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.097)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+          (31): Block(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): Attention(
+              (qkv): Linear(in_features=1024, out_features=3072, bias=True)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            )
+            (ls1): Identity()
+            (drop_path): DropPath(drop_prob=0.100)
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4736, bias=True)
+              (act): GELU(approximate='none')
+              (drop1): Dropout(p=0.0, inplace=False)
+              (norm): Identity()
+              (fc2): Linear(in_features=4736, out_features=1024, bias=True)
+              (drop2): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): Identity()
+            (dropout): Dropout(p=0.0, inplace=False)
+          )
+        )
+        (ln_pre): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+        (ln_post): Identity()
+      )
+      (position_encoding): PositionEmbeddingSine()
+      (convs): ModuleList(
+        (0): Sequential(
+          (dconv_2x2_0): ConvTranspose2d(1024, 512, kernel_size=(2, 2), stride=(2, 2))
+          (gelu): GELU(approximate='none')
+          (dconv_2x2_1): ConvTranspose2d(512, 256, kernel_size=(2, 2), stride=(2, 2))
+          (conv_1x1): Conv2d(256, 256, kernel_size=(1, 1), stride=(1, 1))
+          (conv_3x3): Conv2d(256, 256, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1))
+        )
+        (1): Sequential(
+          (dconv_2x2): ConvTranspose2d(1024, 512, kernel_size=(2, 2), stride=(2, 2))
+          (conv_1x1): Conv2d(512, 256, kernel_size=(1, 1), stride=(1, 1))
+          (conv_3x3): Conv2d(256, 256, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1))
+        )
+        (2): Sequential(
+          (conv_1x1): Conv2d(1024, 256, kernel_size=(1, 1), stride=(1, 1))
+          (conv_3x3): Conv2d(256, 256, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1))
+        )
+        (3): Sequential(
+          (maxpool_2x2): MaxPool2d(kernel_size=2, stride=2, padding=0, dilation=1, ceil_mode=False)
+          (conv_1x1): Conv2d(1024, 256, kernel_size=(1, 1), stride=(1, 1))
+          (conv_3x3): Conv2d(256, 256, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1))
+        )
+      )
+    )
+    (language_backbone): VETextEncoder(
+      (encoder): TextTransformer(
+        (token_embedding): Embedding(49408, 1024)
+        (transformer): Transformer(
+          (resblocks): ModuleList(
+            (0-23): 24 x ResidualAttentionBlock(
+              (attn): MultiheadAttention(
+                (out_proj): NonDynamicallyQuantizableLinear(in_features=1024, out_features=1024, bias=True)
+              )
+              (ln_1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+              (ln_2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+              (ls_1): Identity()
+              (ls_2): Identity()
+              (mlp): Sequential(
+                (c_fc): Linear(in_features=1024, out_features=4096, bias=True)
+                (gelu): GELU(approximate='none')
+                (c_proj): Linear(in_features=4096, out_features=1024, bias=True)
+              )
+            )
+          )
+        )
+        (ln_final): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+      )
+      (resizer): Linear(in_features=1024, out_features=256, bias=True)
+    )
+  )
+  (geometry_encoder): SequenceGeometryEncoder(
+    (pos_enc): PositionEmbeddingSine()
+    (label_embed): Embedding(2, 256)
+    (cls_embed): Embedding(1, 256)
+    (points_direct_project): Linear(in_features=2, out_features=256, bias=True)
+    (points_pool_project): Linear(in_features=256, out_features=256, bias=True)
+    (points_pos_enc_project): Linear(in_features=256, out_features=256, bias=True)
+    (boxes_direct_project): Linear(in_features=4, out_features=256, bias=True)
+    (boxes_pool_project): Conv2d(256, 256, kernel_size=(7, 7), stride=(1, 1))
+    (boxes_pos_enc_project): Linear(in_features=258, out_features=256, bias=True)
+    (final_proj): Linear(in_features=256, out_features=256, bias=True)
+    (norm): LayerNorm((256,), eps=1e-05, elementwise_affine=True)
+    (img_pre_norm): LayerNorm((256,), eps=1e-05, elementwise_affine=True)
+    (encode): ModuleList(
+      (0-2): 3 x TransformerEncoderLayer(
+        (self_attn): MultiheadAttention(
+          (out_proj): NonDynamicallyQuantizableLinear(in_features=256, out_features=256, bias=True)
+        )
+        (cross_attn_image): MultiheadAttention(
+          (out_proj): NonDynamicallyQuantizableLinear(in_features=256, out_features=256, bias=True)
+        )
+        (linear1): Linear(in_features=256, out_features=2048, bias=True)
+        (dropout): Dropout(p=0.1, inplace=False)
+        (linear2): Linear(in_features=2048, out_features=256, bias=True)
+        (norm1): LayerNorm((256,), eps=1e-05, elementwise_affine=True)
+        (norm2): LayerNorm((256,), eps=1e-05, elementwise_affine=True)
+        (norm3): LayerNorm((256,), eps=1e-05, elementwise_affine=True)
+        (dropout1): Dropout(p=0.1, inplace=False)
+        (dropout2): Dropout(p=0.1, inplace=False)
+        (dropout3): Dropout(p=0.1, inplace=False)
+      )
+    )
+    (encode_norm): LayerNorm((256,), eps=1e-05, elementwise_affine=True)
+  )
+  (transformer): TransformerWrapper(
+    (encoder): TransformerEncoderFusion(
+      (layers): ModuleList(
+        (0-5): 6 x TransformerEncoderLayer(
+          (self_attn): MultiheadAttention(
+            (out_proj): NonDynamicallyQuantizableLinear(in_features=256, out_features=256, bias=True)
+          )
+          (cross_attn_image): MultiheadAttention(
+            (out_proj): NonDynamicallyQuantizableLinear(in_features=256, out_features=256, bias=True)
+          )
+          (linear1): Linear(in_features=256, out_features=2048, bias=True)
+          (dropout): Dropout(p=0.1, inplace=False)
+          (linear2): Linear(in_features=2048, out_features=256, bias=True)
+          (norm1): LayerNorm((256,), eps=1e-05, elementwise_affine=True)
+          (norm2): LayerNorm((256,), eps=1e-05, elementwise_affine=True)
+          (norm3): LayerNorm((256,), eps=1e-05, elementwise_affine=True)
+          (dropout1): Dropout(p=0.1, inplace=False)
+          (dropout2): Dropout(p=0.1, inplace=False)
+          (dropout3): Dropout(p=0.1, inplace=False)
+        )
+      )
+    )
+    (decoder): TransformerDecoder(
+      (layers): ModuleList(
+        (0-5): 6 x TransformerDecoderLayer(
+          (cross_attn): MultiheadAttention(
+            (out_proj): NonDynamicallyQuantizableLinear(in_features=256, out_features=256, bias=True)
+          )
+          (dropout1): Dropout(p=0.1, inplace=False)
+          (norm1): LayerNorm((256,), eps=1e-05, elementwise_affine=True)
+          (ca_text): MultiheadAttention(
+            (out_proj): NonDynamicallyQuantizableLinear(in_features=256, out_features=256, bias=True)
+          )
+          (catext_dropout): Dropout(p=0.1, inplace=False)
+          (catext_norm): LayerNorm((256,), eps=1e-05, elementwise_affine=True)
+          (self_attn): MultiheadAttention(
+            (out_proj): NonDynamicallyQuantizableLinear(in_features=256, out_features=256, bias=True)
+          )
+          (dropout2): Dropout(p=0.1, inplace=False)
+          (norm2): LayerNorm((256,), eps=1e-05, elementwise_affine=True)
+          (linear1): Linear(in_features=256, out_features=2048, bias=True)
+          (dropout3): Dropout(p=0.1, inplace=False)
+          (linear2): Linear(in_features=2048, out_features=256, bias=True)
+          (dropout4): Dropout(p=0.1, inplace=False)
+          (norm3): LayerNorm((256,), eps=1e-05, elementwise_affine=True)
+        )
+      )
+      (norm): LayerNorm((256,), eps=1e-05, elementwise_affine=True)
+      (bbox_embed): MLP(
+        (layers): ModuleList(
+          (0-1): 2 x Linear(in_features=256, out_features=256, bias=True)
+          (2): Linear(in_features=256, out_features=4, bias=True)
+        )
+        (drop): Identity()
+        (out_norm): Identity()
+      )
+      (query_embed): Embedding(200, 256)
+      (reference_points): Embedding(200, 4)
+      (boxRPB_embed_x): MLP(
+        (layers): ModuleList(
+          (0): Linear(in_features=2, out_features=256, bias=True)
+          (1): Linear(in_features=256, out_features=8, bias=True)
+        )
+        (drop): Identity()
+        (out_norm): Identity()
+      )
+      (boxRPB_embed_y): MLP(
+        (layers): ModuleList(
+          (0): Linear(in_features=2, out_features=256, bias=True)
+          (1): Linear(in_features=256, out_features=8, bias=True)
+        )
+        (drop): Identity()
+        (out_norm): Identity()
+      )
+      (presence_token): Embedding(1, 256)
+      (presence_token_head): MLP(
+        (layers): ModuleList(
+          (0-1): 2 x Linear(in_features=256, out_features=256, bias=True)
+          (2): Linear(in_features=256, out_features=1, bias=True)
+        )
+        (drop): Identity()
+        (out_norm): Identity()
+      )
+      (presence_token_out_norm): LayerNorm((256,), eps=1e-05, elementwise_affine=True)
+      (ref_point_head): MLP(
+        (layers): ModuleList(
+          (0): Linear(in_features=512, out_features=256, bias=True)
+          (1): Linear(in_features=256, out_features=256, bias=True)
+        )
+        (drop): Identity()
+        (out_norm): Identity()
+      )
+    )
+  )
+  (dot_prod_scoring): DotProductScoring(
+    (prompt_mlp): MLP(
+      (layers): ModuleList(
+        (0): Linear(in_features=256, out_features=2048, bias=True)
+        (1): Linear(in_features=2048, out_features=256, bias=True)
+      )
+      (drop): Dropout(p=0.1, inplace=False)
+      (out_norm): LayerNorm((256,), eps=1e-05, elementwise_affine=True)
+    )
+    (prompt_proj): Linear(in_features=256, out_features=256, bias=True)
+    (hs_proj): Linear(in_features=256, out_features=256, bias=True)
+  )
+)
+INFO 2026-11-05 05:52:02,176 trainer.py:1160: 	Total parameters 838 M
+INFO 2026-11-05 05:52:02,176 trainer.py:1161: 	Trainable parameters 838 M
+INFO 2026-11-05 05:52:02,177 trainer.py:1164: 	Non-Trainable parameters 0  
+INFO 2026-11-05 05:52:02,177 trainer.py:1167: ====================
+WARNING: TIDE not installed. Detailed analysis will not be available.
+INFO 2026-11-05 05:52:04,003 coco_writer.py:  93: Created prediction dump directory: /root/runs/sam3ft-muntrungca-eval/valid_ft/dumps/roboflow/mun-trung-ca
+INFO 2026-11-05 05:52:04,005 trainer.py:1121: Finished setting up components: Model, loss, optim, meters etc.
+INFO 2026-11-05 05:52:04,005 trainer.py: 333: Moving components to device cuda:0 and local rank 0.
+INFO 2026-11-05 05:52:05,456 trainer.py: 339: Done moving components to device cuda:0 and local rank 0.
+INFO 2026-11-05 05:52:05,484 optimizer.py: 248: Matches for param_name [backbone.vision_backbone.*]: {'backbone.vision_backbone.trunk.blocks.22.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.15.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.6.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.18.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.13.norm1.bias', 'backbone.vision_backbone.trunk.blocks.18.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.9.attn.proj.bias', 'backbone.vision_backbone.convs.3.conv_3x3.weight', 'backbone.vision_backbone.trunk.blocks.25.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.24.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.12.norm1.weight', 'backbone.vision_backbone.trunk.blocks.8.norm1.weight', 'backbone.vision_backbone.convs.0.dconv_2x2_0.weight', 'backbone.vision_backbone.trunk.blocks.9.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.25.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.12.norm1.bias', 'backbone.vision_backbone.trunk.blocks.23.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.6.norm1.weight', 'backbone.vision_backbone.trunk.blocks.18.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.20.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.18.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.8.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.9.norm2.weight', 'backbone.vision_backbone.trunk.blocks.3.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.7.norm2.weight', 'backbone.vision_backbone.trunk.blocks.28.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.21.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.17.norm1.bias', 'backbone.vision_backbone.trunk.blocks.28.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.14.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.0.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.29.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.13.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.30.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.13.norm2.bias', 'backbone.vision_backbone.trunk.blocks.19.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.15.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.4.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.18.norm1.weight', 'backbone.vision_backbone.trunk.pos_embed', 'backbone.vision_backbone.trunk.blocks.25.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.16.norm2.bias', 'backbone.vision_backbone.trunk.blocks.1.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.15.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.7.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.25.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.10.norm2.bias', 'backbone.vision_backbone.trunk.blocks.31.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.11.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.18.norm2.weight', 'backbone.vision_backbone.convs.0.dconv_2x2_0.bias', 'backbone.vision_backbone.convs.2.conv_3x3.weight', 'backbone.vision_backbone.trunk.blocks.1.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.27.norm1.weight', 'backbone.vision_backbone.convs.1.conv_3x3.weight', 'backbone.vision_backbone.trunk.blocks.13.norm2.weight', 'backbone.vision_backbone.trunk.blocks.5.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.26.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.6.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.1.norm1.bias', 'backbone.vision_backbone.trunk.blocks.3.norm2.weight', 'backbone.vision_backbone.trunk.blocks.9.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.23.norm2.weight', 'backbone.vision_backbone.trunk.blocks.14.mlp.fc1.weight', 'backbone.vision_backbone.convs.1.conv_1x1.bias', 'backbone.vision_backbone.trunk.blocks.16.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.8.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.10.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.29.norm1.bias', 'backbone.vision_backbone.trunk.blocks.29.norm2.weight', 'backbone.vision_backbone.trunk.blocks.17.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.25.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.11.norm2.weight', 'backbone.vision_backbone.trunk.blocks.26.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.21.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.21.norm1.weight', 'backbone.vision_backbone.trunk.blocks.12.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.3.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.31.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.18.norm2.bias', 'backbone.vision_backbone.trunk.blocks.3.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.6.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.19.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.22.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.10.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.17.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.12.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.15.norm2.bias', 'backbone.vision_backbone.trunk.blocks.27.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.4.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.8.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.13.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.4.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.19.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.27.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.2.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.31.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.8.norm2.weight', 'backbone.vision_backbone.trunk.blocks.20.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.30.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.31.norm2.weight', 'backbone.vision_backbone.trunk.blocks.6.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.26.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.0.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.17.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.9.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.5.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.3.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.20.norm2.weight', 'backbone.vision_backbone.trunk.blocks.7.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.14.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.21.norm1.bias', 'backbone.vision_backbone.trunk.blocks.14.norm1.weight', 'backbone.vision_backbone.convs.0.dconv_2x2_1.weight', 'backbone.vision_backbone.trunk.blocks.26.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.21.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.13.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.14.norm2.bias', 'backbone.vision_backbone.trunk.blocks.31.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.4.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.17.norm2.bias', 'backbone.vision_backbone.trunk.blocks.26.norm1.bias', 'backbone.vision_backbone.trunk.blocks.6.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.31.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.8.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.12.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.16.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.7.norm1.bias', 'backbone.vision_backbone.trunk.blocks.9.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.29.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.14.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.31.norm1.bias', 'backbone.vision_backbone.trunk.blocks.3.norm1.weight', 'backbone.vision_backbone.trunk.blocks.15.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.15.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.10.norm2.weight', 'backbone.vision_backbone.trunk.blocks.0.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.23.norm1.bias', 'backbone.vision_backbone.convs.2.conv_1x1.weight', 'backbone.vision_backbone.trunk.blocks.11.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.19.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.7.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.18.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.7.norm2.bias', 'backbone.vision_backbone.trunk.blocks.20.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.16.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.1.norm1.weight', 'backbone.vision_backbone.trunk.blocks.15.norm1.bias', 'backbone.vision_backbone.trunk.blocks.26.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.16.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.10.norm1.bias', 'backbone.vision_backbone.trunk.blocks.8.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.13.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.0.norm1.bias', 'backbone.vision_backbone.trunk.blocks.13.attn.qkv.weight', 'backbone.vision_backbone.convs.0.dconv_2x2_1.bias', 'backbone.vision_backbone.trunk.blocks.4.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.27.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.11.norm2.bias', 'backbone.vision_backbone.trunk.blocks.2.norm2.bias', 'backbone.vision_backbone.trunk.blocks.11.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.20.norm1.weight', 'backbone.vision_backbone.trunk.blocks.29.norm1.weight', 'backbone.vision_backbone.trunk.blocks.30.mlp.fc2.bias', 'backbone.vision_backbone.convs.3.conv_1x1.bias', 'backbone.vision_backbone.trunk.blocks.24.mlp.fc2.bias', 'backbone.vision_backbone.convs.1.dconv_2x2.bias', 'backbone.vision_backbone.trunk.blocks.31.norm1.weight', 'backbone.vision_backbone.trunk.blocks.23.norm2.bias', 'backbone.vision_backbone.trunk.blocks.17.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.31.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.2.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.12.norm2.weight', 'backbone.vision_backbone.trunk.blocks.21.norm2.weight', 'backbone.vision_backbone.trunk.blocks.17.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.25.norm1.weight', 'backbone.vision_backbone.trunk.blocks.22.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.0.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.14.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.19.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.29.norm2.bias', 'backbone.vision_backbone.trunk.blocks.26.norm2.weight', 'backbone.vision_backbone.trunk.blocks.23.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.8.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.30.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.17.norm1.weight', 'backbone.vision_backbone.trunk.blocks.11.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.20.norm2.bias', 'backbone.vision_backbone.trunk.blocks.28.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.13.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.23.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.16.norm2.weight', 'backbone.vision_backbone.trunk.blocks.19.norm1.bias', 'backbone.vision_backbone.trunk.blocks.9.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.16.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.15.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.14.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.21.norm2.bias', 'backbone.vision_backbone.trunk.blocks.28.norm2.weight', 'backbone.vision_backbone.trunk.blocks.22.norm2.bias', 'backbone.vision_backbone.trunk.blocks.27.norm1.bias', 'backbone.vision_backbone.trunk.blocks.12.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.22.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.5.norm1.bias', 'backbone.vision_backbone.trunk.blocks.30.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.24.norm2.weight', 'backbone.vision_backbone.trunk.blocks.17.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.3.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.1.norm2.bias', 'backbone.vision_backbone.convs.1.conv_3x3.bias', 'backbone.vision_backbone.convs.3.conv_3x3.bias', 'backbone.vision_backbone.trunk.blocks.9.norm1.bias', 'backbone.vision_backbone.trunk.blocks.13.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.9.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.23.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.29.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.5.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.5.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.15.norm1.weight', 'backbone.vision_backbone.trunk.blocks.23.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.27.attn.qkv.weight', 'backbone.vision_backbone.convs.3.conv_1x1.weight', 'backbone.vision_backbone.trunk.blocks.4.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.21.attn.qkv.bias', 'backbone.vision_backbone.convs.0.conv_1x1.weight', 'backbone.vision_backbone.trunk.blocks.3.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.6.norm1.bias', 'backbone.vision_backbone.trunk.blocks.21.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.16.norm1.weight', 'backbone.vision_backbone.trunk.ln_pre.weight', 'backbone.vision_backbone.trunk.blocks.0.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.8.mlp.fc1.weight', 'backbone.vision_backbone.convs.0.conv_1x1.bias', 'backbone.vision_backbone.trunk.blocks.22.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.8.norm1.bias', 'backbone.vision_backbone.trunk.blocks.29.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.21.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.31.norm2.bias', 'backbone.vision_backbone.trunk.blocks.8.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.23.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.30.norm2.weight', 'backbone.vision_backbone.trunk.blocks.13.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.7.attn.proj.bias', 'backbone.vision_backbone.convs.1.conv_1x1.weight', 'backbone.vision_backbone.trunk.blocks.7.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.15.norm2.weight', 'backbone.vision_backbone.trunk.blocks.2.norm2.weight', 'backbone.vision_backbone.trunk.blocks.21.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.14.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.2.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.7.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.9.attn.proj.weight', 'backbone.vision_backbone.convs.0.conv_3x3.weight', 'backbone.vision_backbone.trunk.blocks.20.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.24.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.5.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.30.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.27.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.2.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.28.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.6.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.12.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.28.norm1.weight', 'backbone.vision_backbone.trunk.blocks.16.norm1.bias', 'backbone.vision_backbone.trunk.blocks.10.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.25.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.11.norm1.weight', 'backbone.vision_backbone.trunk.blocks.12.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.31.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.3.norm1.bias', 'backbone.vision_backbone.trunk.blocks.10.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.2.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.22.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.25.norm2.bias', 'backbone.vision_backbone.trunk.blocks.1.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.26.norm2.bias', 'backbone.vision_backbone.trunk.blocks.0.norm2.bias', 'backbone.vision_backbone.trunk.blocks.2.norm1.weight', 'backbone.vision_backbone.trunk.blocks.5.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.14.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.7.norm1.weight', 'backbone.vision_backbone.trunk.blocks.9.norm1.weight', 'backbone.vision_backbone.trunk.blocks.1.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.4.norm1.weight', 'backbone.vision_backbone.trunk.blocks.11.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.2.norm1.bias', 'backbone.vision_backbone.trunk.blocks.10.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.4.norm2.weight', 'backbone.vision_backbone.trunk.blocks.10.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.25.norm2.weight', 'backbone.vision_backbone.trunk.blocks.1.norm2.weight', 'backbone.vision_backbone.trunk.blocks.28.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.18.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.16.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.11.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.15.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.26.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.11.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.24.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.12.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.24.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.27.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.23.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.11.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.3.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.3.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.20.norm1.bias', 'backbone.vision_backbone.trunk.blocks.22.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.24.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.29.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.1.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.30.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.14.norm1.bias', 'backbone.vision_backbone.trunk.blocks.26.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.5.norm2.bias', 'backbone.vision_backbone.trunk.blocks.2.attn.proj.bias', 'backbone.vision_backbone.convs.2.conv_1x1.bias', 'backbone.vision_backbone.trunk.blocks.0.norm2.weight', 'backbone.vision_backbone.trunk.blocks.15.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.1.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.16.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.19.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.6.norm2.weight', 'backbone.vision_backbone.trunk.blocks.31.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.16.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.23.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.24.norm1.bias', 'backbone.vision_backbone.trunk.blocks.24.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.25.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.10.norm1.weight', 'backbone.vision_backbone.trunk.blocks.19.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.28.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.4.norm2.bias', 'backbone.vision_backbone.trunk.blocks.18.norm1.bias', 'backbone.vision_backbone.trunk.blocks.30.norm1.weight', 'backbone.vision_backbone.trunk.blocks.23.norm1.weight', 'backbone.vision_backbone.trunk.blocks.22.norm2.weight', 'backbone.vision_backbone.trunk.blocks.27.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.6.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.2.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.20.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.18.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.28.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.20.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.20.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.0.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.13.norm1.weight', 'backbone.vision_backbone.trunk.blocks.3.norm2.bias', 'backbone.vision_backbone.convs.1.dconv_2x2.weight', 'backbone.vision_backbone.trunk.blocks.11.norm1.bias', 'backbone.vision_backbone.trunk.blocks.25.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.6.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.2.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.7.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.17.norm2.weight', 'backbone.vision_backbone.trunk.blocks.17.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.27.norm2.weight', 'backbone.vision_backbone.trunk.blocks.6.norm2.bias', 'backbone.vision_backbone.trunk.blocks.10.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.0.norm1.weight', 'backbone.vision_backbone.trunk.blocks.4.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.10.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.0.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.26.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.29.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.22.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.1.mlp.fc1.weight', 'backbone.vision_backbone.trunk.blocks.29.mlp.fc1.weight', 'backbone.vision_backbone.convs.2.conv_3x3.bias', 'backbone.vision_backbone.trunk.blocks.30.norm1.bias', 'backbone.vision_backbone.trunk.blocks.20.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.18.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.12.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.5.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.22.norm1.weight', 'backbone.vision_backbone.trunk.blocks.17.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.24.norm2.bias', 'backbone.vision_backbone.trunk.blocks.8.norm2.bias', 'backbone.vision_backbone.trunk.blocks.27.norm2.bias', 'backbone.vision_backbone.trunk.blocks.19.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.30.mlp.fc1.bias', 'backbone.vision_backbone.trunk.ln_pre.bias', 'backbone.vision_backbone.trunk.blocks.4.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.14.norm2.weight', 'backbone.vision_backbone.trunk.blocks.28.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.12.norm2.bias', 'backbone.vision_backbone.trunk.blocks.19.norm2.bias', 'backbone.vision_backbone.trunk.blocks.0.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.24.norm1.weight', 'backbone.vision_backbone.trunk.blocks.24.attn.proj.weight', 'backbone.vision_backbone.convs.0.conv_3x3.bias', 'backbone.vision_backbone.trunk.blocks.7.attn.proj.weight', 'backbone.vision_backbone.trunk.blocks.27.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.25.norm1.bias', 'backbone.vision_backbone.trunk.blocks.21.attn.qkv.weight', 'backbone.vision_backbone.trunk.blocks.1.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.19.norm2.weight', 'backbone.vision_backbone.trunk.blocks.22.norm1.bias', 'backbone.vision_backbone.trunk.blocks.5.norm1.weight', 'backbone.vision_backbone.trunk.blocks.29.attn.qkv.bias', 'backbone.vision_backbone.trunk.patch_embed.proj.weight', 'backbone.vision_backbone.trunk.blocks.5.mlp.fc2.weight', 'backbone.vision_backbone.trunk.blocks.28.norm2.bias', 'backbone.vision_backbone.trunk.blocks.19.norm1.weight', 'backbone.vision_backbone.trunk.blocks.9.norm2.bias', 'backbone.vision_backbone.trunk.blocks.28.norm1.bias', 'backbone.vision_backbone.trunk.blocks.4.norm1.bias', 'backbone.vision_backbone.trunk.blocks.5.norm2.weight', 'backbone.vision_backbone.trunk.blocks.30.norm2.bias', 'backbone.vision_backbone.trunk.blocks.26.norm1.weight'}
+INFO 2026-11-05 05:52:05,485 optimizer.py: 248: Matches for param_name [backbone.language_backbone.*]: {'backbone.language_backbone.encoder.transformer.resblocks.18.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.5.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.6.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.18.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.9.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.21.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.8.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.13.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.10.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.11.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.6.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.11.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.23.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.15.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.22.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.17.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.2.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.7.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.8.attn.out_proj.bias', 'backbone.language_backbone.encoder.positional_embedding', 'backbone.language_backbone.encoder.transformer.resblocks.16.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.15.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.16.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.17.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.0.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.4.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.0.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.10.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.14.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.15.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.14.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.9.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.12.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.4.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.10.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.8.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.18.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.12.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.6.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.8.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.19.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.21.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.21.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.16.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.22.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.16.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.11.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.18.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.13.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.1.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.13.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.19.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.22.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.19.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.7.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.4.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.10.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.15.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.0.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.2.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.20.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.12.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.2.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.19.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.13.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.14.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.14.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.23.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.23.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.2.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.16.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.17.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.18.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.19.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.8.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.10.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.7.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.16.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.23.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.23.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.11.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.8.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.0.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.3.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.1.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.7.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.17.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.5.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.15.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.13.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.5.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.7.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.1.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.14.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.21.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.15.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.13.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.5.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.4.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.3.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.2.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.2.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.16.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.13.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.4.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.6.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.15.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.21.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.11.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.1.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.7.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.1.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.23.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.19.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.6.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.1.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.18.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.1.attn.in_proj_weight', 'backbone.language_backbone.encoder.ln_final.weight', 'backbone.language_backbone.encoder.transformer.resblocks.4.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.2.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.14.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.20.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.11.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.2.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.18.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.14.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.11.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.21.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.21.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.16.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.22.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.16.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.6.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.21.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.7.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.22.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.18.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.9.mlp.c_fc.weight', 'backbone.language_backbone.encoder.ln_final.bias', 'backbone.language_backbone.encoder.transformer.resblocks.12.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.22.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.4.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.0.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.2.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.10.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.18.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.13.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.19.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.11.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.20.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.12.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.12.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.14.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.7.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.11.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.15.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.10.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.17.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.20.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.1.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.22.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.9.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.23.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.17.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.2.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.4.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.19.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.22.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.22.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.8.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.12.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.17.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.0.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.5.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.9.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.4.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.19.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.6.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.9.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.10.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.9.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.12.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.10.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.4.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.11.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.8.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.13.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.21.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.17.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.4.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.21.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.5.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.15.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.13.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.10.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.7.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.6.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.0.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.14.mlp.c_fc.weight', 'backbone.language_backbone.encoder.text_projection', 'backbone.language_backbone.encoder.transformer.resblocks.5.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.2.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.5.attn.in_proj_weight', 'backbone.language_backbone.resizer.weight', 'backbone.language_backbone.encoder.transformer.resblocks.8.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.21.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.13.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.7.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.19.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.20.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.4.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.12.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.12.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.9.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.1.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.23.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.0.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.9.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.12.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.0.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.18.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.20.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.16.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.22.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.7.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.10.mlp.c_proj.bias', 'backbone.language_backbone.resizer.bias', 'backbone.language_backbone.encoder.transformer.resblocks.11.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.23.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.1.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.5.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.20.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.9.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.19.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.11.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.21.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.19.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.14.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.8.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.9.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.6.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.14.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.5.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.15.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.16.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.23.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.0.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.23.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.6.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.17.mlp.c_fc.weight', 'backbone.language_backbone.encoder.transformer.resblocks.2.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.17.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.9.mlp.c_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.16.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.20.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.1.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.10.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.20.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.22.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.1.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.5.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.7.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.15.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.0.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.20.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.22.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.17.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.17.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.18.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.14.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.20.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.0.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.6.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.18.attn.out_proj.weight', 'backbone.language_backbone.encoder.transformer.resblocks.20.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.23.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.13.attn.in_proj_weight', 'backbone.language_backbone.encoder.transformer.resblocks.6.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.12.mlp.c_proj.bias', 'backbone.language_backbone.encoder.token_embedding.weight', 'backbone.language_backbone.encoder.transformer.resblocks.5.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.8.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.15.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.8.mlp.c_fc.bias'}
+INFO 2026-11-05 05:52:05,487 optimizer.py: 248: Matches for param_name [*bias*]: {'backbone.vision_backbone.trunk.blocks.22.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.15.mlp.fc2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.18.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.9.ln_2.bias', 'transformer.encoder.layers.0.cross_attn_image.out_proj.bias', 'transformer.decoder.layers.2.self_attn.out_proj.bias', 'backbone.vision_backbone.trunk.blocks.18.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.13.norm1.bias', 'transformer.encoder.layers.3.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.2.ln_2.bias', 'backbone.vision_backbone.trunk.blocks.9.attn.proj.bias', 'transformer.encoder.layers.1.norm3.bias', 'transformer.decoder.layers.3.linear2.bias', 'backbone.vision_backbone.trunk.blocks.25.attn.proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.15.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.25.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.12.norm1.bias', 'transformer.encoder.layers.1.norm1.bias', 'dot_prod_scoring.hs_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.4.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.18.mlp.fc2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.10.attn.out_proj.bias', 'transformer.encoder.layers.0.linear1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.2.mlp.c_proj.bias', 'transformer.decoder.ref_point_head.layers.1.bias', 'transformer.decoder.layers.5.norm3.bias', 'backbone.language_backbone.encoder.transformer.resblocks.2.attn.in_proj_bias', 'transformer.encoder.layers.0.linear2.bias', 'backbone.vision_backbone.trunk.blocks.8.attn.qkv.bias', 'transformer.decoder.layers.0.norm3.bias', 'backbone.vision_backbone.trunk.blocks.21.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.17.norm1.bias', 'backbone.vision_backbone.trunk.blocks.28.mlp.fc1.bias', 'transformer.decoder.layers.5.cross_attn.out_proj.bias', 'geometry_encoder.encode.1.self_attn.in_proj_bias', 'geometry_encoder.encode.0.cross_attn_image.in_proj_bias', 'backbone.vision_backbone.trunk.blocks.13.norm2.bias', 'backbone.vision_backbone.trunk.blocks.19.attn.qkv.bias', 'backbone.language_backbone.encoder.transformer.resblocks.2.mlp.c_fc.bias', 'backbone.vision_backbone.trunk.blocks.15.attn.proj.bias', 'transformer.encoder.layers.5.self_attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.4.ln_2.bias', 'backbone.vision_backbone.trunk.blocks.16.norm2.bias', 'transformer.decoder.layers.3.ca_text.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.11.mlp.c_proj.bias', 'backbone.vision_backbone.trunk.blocks.1.mlp.fc1.bias', 'geometry_encoder.encode.0.norm2.bias', 'transformer.decoder.layers.2.norm1.bias', 'transformer.encoder.layers.5.linear1.bias', 'backbone.vision_backbone.trunk.blocks.25.mlp.fc1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.2.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.10.norm2.bias', 'transformer.encoder.layers.0.self_attn.in_proj_bias', 'backbone.vision_backbone.trunk.blocks.11.mlp.fc1.bias', 'backbone.vision_backbone.convs.0.dconv_2x2_0.bias', 'transformer.encoder.layers.4.norm1.bias', 'backbone.vision_backbone.trunk.blocks.1.attn.qkv.bias', 'transformer.decoder.layers.5.ca_text.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.7.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.18.mlp.c_proj.bias', 'transformer.decoder.layers.0.cross_attn.out_proj.bias', 'backbone.vision_backbone.trunk.blocks.26.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.1.norm1.bias', 'transformer.decoder.layers.2.catext_norm.bias', 'transformer.decoder.presence_token_head.layers.0.bias', 'transformer.decoder.norm.bias', 'backbone.language_backbone.encoder.transformer.resblocks.17.ln_2.bias', 'transformer.decoder.ref_point_head.layers.0.bias', 'backbone.vision_backbone.convs.1.conv_1x1.bias', 'transformer.encoder.layers.3.linear1.bias', 'backbone.vision_backbone.trunk.blocks.16.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.8.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.10.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.29.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.19.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.12.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.9.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.25.mlp.fc2.bias', 'transformer.encoder.layers.5.self_attn.in_proj_bias', 'transformer.decoder.layers.3.self_attn.in_proj_bias', 'transformer.decoder.layers.1.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.10.mlp.c_fc.bias', 'dot_prod_scoring.prompt_mlp.out_norm.bias', 'backbone.vision_backbone.trunk.blocks.12.attn.qkv.bias', 'transformer.decoder.layers.0.ca_text.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.12.attn.in_proj_bias', 'transformer.decoder.bbox_embed.layers.2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.1.mlp.c_fc.bias', 'transformer.encoder.layers.3.self_attn.in_proj_bias', 'backbone.vision_backbone.trunk.blocks.31.mlp.fc2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.10.mlp.c_proj.bias', 'backbone.vision_backbone.trunk.blocks.18.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.23.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.20.ln_2.bias', 'transformer.decoder.presence_token_head.layers.1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.21.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.14.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.5.mlp.c_fc.bias', 'backbone.vision_backbone.trunk.blocks.6.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.17.attn.proj.bias', 'transformer.decoder.layers.4.linear2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.16.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.22.mlp.c_fc.bias', 'backbone.vision_backbone.trunk.blocks.15.norm2.bias', 'backbone.vision_backbone.trunk.blocks.27.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.4.attn.proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.20.attn.out_proj.bias', 'transformer.encoder.layers.1.cross_attn_image.out_proj.bias', 'geometry_encoder.encode.2.linear2.bias', 'backbone.vision_backbone.trunk.blocks.13.attn.proj.bias', 'geometry_encoder.encode.0.cross_attn_image.out_proj.bias', 'backbone.vision_backbone.trunk.blocks.4.attn.qkv.bias', 'backbone.language_backbone.encoder.transformer.resblocks.5.attn.out_proj.bias', 'backbone.vision_backbone.trunk.blocks.2.attn.qkv.bias', 'transformer.decoder.layers.1.ca_text.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.15.attn.in_proj_bias', 'geometry_encoder.encode.2.self_attn.out_proj.bias', 'backbone.vision_backbone.trunk.blocks.20.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.30.attn.qkv.bias', 'backbone.language_backbone.encoder.transformer.resblocks.15.mlp.c_proj.bias', 'backbone.vision_backbone.trunk.blocks.0.mlp.fc2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.17.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.17.mlp.fc2.bias', 'transformer.decoder.layers.1.self_attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.15.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.17.mlp.c_fc.bias', 'transformer.decoder.layers.1.norm1.bias', 'backbone.vision_backbone.trunk.blocks.3.mlp.fc2.bias', 'transformer.decoder.layers.3.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.9.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.4.attn.in_proj_bias', 'backbone.vision_backbone.trunk.blocks.14.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.21.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.11.attn.out_proj.bias', 'transformer.encoder.layers.1.cross_attn_image.in_proj_bias', 'backbone.vision_backbone.trunk.blocks.26.mlp.fc1.bias', 'transformer.encoder.layers.3.cross_attn_image.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.12.attn.out_proj.bias', 'backbone.vision_backbone.trunk.blocks.21.mlp.fc2.bias', 'geometry_encoder.encode.0.linear1.bias', 'transformer.decoder.layers.5.catext_norm.bias', 'backbone.vision_backbone.trunk.blocks.14.norm2.bias', 'backbone.vision_backbone.trunk.blocks.31.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.4.mlp.fc1.bias', 'geometry_encoder.encode.2.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.17.mlp.c_proj.bias', 'transformer.decoder.bbox_embed.layers.0.bias', 'backbone.language_backbone.encoder.transformer.resblocks.7.mlp.c_fc.bias', 'backbone.vision_backbone.trunk.blocks.17.norm2.bias', 'backbone.vision_backbone.trunk.blocks.26.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.mlp.c_proj.bias', 'geometry_encoder.final_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.ln_2.bias', 'transformer.encoder.layers.1.self_attn.in_proj_bias', 'backbone.vision_backbone.trunk.blocks.7.norm1.bias', 'backbone.vision_backbone.trunk.blocks.9.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.29.mlp.fc2.bias', 'transformer.encoder.layers.2.linear1.bias', 'transformer.encoder.layers.5.norm3.bias', 'transformer.decoder.layers.0.linear1.bias', 'backbone.vision_backbone.trunk.blocks.14.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.31.norm1.bias', 'transformer.encoder.layers.3.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.1.attn.out_proj.bias', 'transformer.encoder.layers.1.linear2.bias', 'transformer.encoder.layers.1.self_attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.14.ln_2.bias', 'backbone.vision_backbone.trunk.blocks.0.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.23.norm1.bias', 'transformer.decoder.layers.3.linear1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.21.attn.in_proj_bias', 'backbone.vision_backbone.trunk.blocks.7.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.18.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.7.norm2.bias', 'backbone.vision_backbone.trunk.blocks.16.mlp.fc2.bias', 'transformer.encoder.layers.4.self_attn.in_proj_bias', 'backbone.vision_backbone.trunk.blocks.15.norm1.bias', 'backbone.vision_backbone.trunk.blocks.26.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.10.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.18.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.13.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.0.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.20.ln_1.bias', 'geometry_encoder.norm.bias', 'backbone.language_backbone.encoder.transformer.resblocks.12.ln_1.bias', 'backbone.vision_backbone.convs.0.dconv_2x2_1.bias', 'backbone.vision_backbone.trunk.blocks.4.mlp.fc2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.8.mlp.c_fc.bias', 'backbone.vision_backbone.trunk.blocks.11.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.attn.in_proj_bias', 'geometry_encoder.encode.2.self_attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.12.ln_2.bias', 'backbone.vision_backbone.trunk.blocks.2.norm2.bias', 'backbone.vision_backbone.trunk.blocks.11.mlp.fc2.bias', 'transformer.encoder.layers.3.norm3.bias', 'geometry_encoder.encode.1.cross_attn_image.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.9.mlp.c_fc.bias', 'transformer.encoder.layers.5.cross_attn_image.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.10.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.30.mlp.fc2.bias', 'backbone.vision_backbone.convs.3.conv_1x1.bias', 'backbone.vision_backbone.trunk.blocks.24.mlp.fc2.bias', 'backbone.vision_backbone.convs.1.dconv_2x2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.7.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.6.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.23.norm2.bias', 'transformer.encoder.layers.0.norm3.bias', 'geometry_encoder.encode.1.norm2.bias', 'backbone.vision_backbone.trunk.blocks.17.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.31.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.2.mlp.fc2.bias', 'transformer.decoder.layers.0.linear2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.0.ln_1.bias', 'transformer.encoder.layers.3.self_attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.22.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.7.attn.in_proj_bias', 'backbone.vision_backbone.trunk.blocks.19.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.29.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.5.ln_2.bias', 'geometry_encoder.boxes_direct_project.bias', 'dot_prod_scoring.prompt_mlp.layers.0.bias', 'transformer.decoder.layers.5.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.16.mlp.c_fc.bias', 'transformer.decoder.layers.0.norm2.bias', 'backbone.vision_backbone.trunk.blocks.23.attn.proj.bias', 'transformer.decoder.layers.1.cross_attn.in_proj_bias', 'geometry_encoder.encode.0.self_attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.23.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.6.mlp.c_fc.bias', 'transformer.encoder.layers.4.norm3.bias', 'transformer.decoder.layers.2.ca_text.out_proj.bias', 'backbone.vision_backbone.trunk.blocks.8.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.30.attn.proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.20.mlp.c_fc.bias', 'backbone.vision_backbone.trunk.blocks.11.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.20.norm2.bias', 'backbone.vision_backbone.trunk.blocks.28.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.13.attn.qkv.bias', 'backbone.language_backbone.encoder.transformer.resblocks.22.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.17.attn.out_proj.bias', 'backbone.vision_backbone.trunk.blocks.19.norm1.bias', 'backbone.vision_backbone.trunk.blocks.9.attn.qkv.bias', 'backbone.language_backbone.encoder.transformer.resblocks.0.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.6.mlp.c_proj.bias', 'transformer.decoder.layers.0.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.attn.out_proj.bias', 'geometry_encoder.encode.0.linear2.bias', 'backbone.vision_backbone.trunk.blocks.15.attn.qkv.bias', 'dot_prod_scoring.prompt_mlp.layers.1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.18.attn.in_proj_bias', 'backbone.vision_backbone.trunk.blocks.21.norm2.bias', 'backbone.vision_backbone.trunk.blocks.22.norm2.bias', 'backbone.vision_backbone.trunk.blocks.27.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.8.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.13.attn.out_proj.bias', 'transformer.decoder.layers.0.self_attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.11.attn.in_proj_bias', 'backbone.vision_backbone.trunk.blocks.5.norm1.bias', 'transformer.decoder.layers.2.norm3.bias', 'backbone.vision_backbone.trunk.blocks.17.mlp.fc1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.8.attn.out_proj.bias', 'transformer.decoder.layers.4.norm3.bias', 'backbone.vision_backbone.trunk.blocks.3.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.1.norm2.bias', 'backbone.vision_backbone.convs.1.conv_3x3.bias', 'backbone.vision_backbone.convs.3.conv_3x3.bias', 'backbone.language_backbone.encoder.transformer.resblocks.10.attn.in_proj_bias', 'geometry_encoder.encode.0.self_attn.in_proj_bias', 'geometry_encoder.encode.2.norm1.bias', 'transformer.decoder.layers.0.ca_text.out_proj.bias', 'geometry_encoder.encode_norm.bias', 'transformer.decoder.layers.0.self_attn.out_proj.bias', 'transformer.encoder.layers.3.cross_attn_image.out_proj.bias', 'transformer.encoder.layers.4.norm2.bias', 'backbone.vision_backbone.trunk.blocks.9.norm1.bias', 'backbone.vision_backbone.trunk.blocks.13.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.9.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.23.mlp.fc1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.18.attn.out_proj.bias', 'backbone.vision_backbone.trunk.blocks.5.mlp.fc1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.19.mlp.c_fc.bias', 'backbone.vision_backbone.trunk.blocks.5.attn.proj.bias', 'transformer.decoder.layers.3.self_attn.out_proj.bias', 'transformer.decoder.layers.2.linear2.bias', 'geometry_encoder.encode.0.norm1.bias', 'backbone.vision_backbone.trunk.blocks.23.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.21.attn.qkv.bias', 'transformer.decoder.layers.1.self_attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.11.ln_1.bias', 'transformer.encoder.layers.2.norm2.bias', 'backbone.vision_backbone.trunk.blocks.3.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.6.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.8.attn.in_proj_bias', 'transformer.decoder.layers.0.catext_norm.bias', 'backbone.language_backbone.encoder.transformer.resblocks.1.ln_2.bias', 'transformer.encoder.layers.1.norm2.bias', 'backbone.vision_backbone.trunk.blocks.0.attn.qkv.bias', 'backbone.language_backbone.encoder.transformer.resblocks.5.mlp.c_proj.bias', 'backbone.vision_backbone.convs.0.conv_1x1.bias', 'geometry_encoder.img_pre_norm.bias', 'backbone.vision_backbone.trunk.blocks.22.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.8.norm1.bias', 'transformer.encoder.layers.2.norm3.bias', 'backbone.language_backbone.encoder.transformer.resblocks.21.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.5.attn.in_proj_bias', 'backbone.vision_backbone.trunk.blocks.29.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.21.mlp.fc1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.13.mlp.c_fc.bias', 'transformer.decoder.layers.4.self_attn.in_proj_bias', 'backbone.vision_backbone.trunk.blocks.31.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.15.mlp.c_fc.bias', 'backbone.vision_backbone.trunk.blocks.8.mlp.fc1.bias', 'transformer.decoder.layers.1.linear2.bias', 'backbone.vision_backbone.trunk.blocks.23.attn.qkv.bias', 'transformer.encoder.layers.2.cross_attn_image.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.18.mlp.c_fc.bias', 'backbone.vision_backbone.trunk.blocks.7.attn.proj.bias', 'transformer.encoder.layers.2.cross_attn_image.out_proj.bias', 'backbone.vision_backbone.trunk.blocks.7.mlp.fc1.bias', 'geometry_encoder.encode.2.norm3.bias', 'backbone.vision_backbone.trunk.blocks.14.attn.qkv.bias', 'transformer.decoder.layers.5.linear2.bias', 'geometry_encoder.encode.1.norm3.bias', 'backbone.language_backbone.encoder.transformer.resblocks.22.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.16.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.6.attn.in_proj_bias', 'transformer.decoder.layers.5.linear1.bias', 'backbone.language_backbone.encoder.ln_final.bias', 'backbone.language_backbone.encoder.transformer.resblocks.4.attn.out_proj.bias', 'backbone.vision_backbone.trunk.blocks.24.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.5.attn.qkv.bias', 'backbone.language_backbone.encoder.transformer.resblocks.13.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.19.ln_2.bias', 'backbone.vision_backbone.trunk.blocks.2.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.6.mlp.fc1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.7.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.11.mlp.c_fc.bias', 'transformer.decoder.layers.4.catext_norm.bias', 'backbone.vision_backbone.trunk.blocks.12.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.16.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.9.attn.in_proj_bias', 'backbone.vision_backbone.trunk.blocks.10.attn.proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.4.mlp.c_fc.bias', 'backbone.vision_backbone.trunk.blocks.12.mlp.fc2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.9.mlp.c_proj.bias', 'geometry_encoder.boxes_pool_project.bias', 'backbone.vision_backbone.trunk.blocks.3.norm1.bias', 'backbone.vision_backbone.trunk.blocks.10.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.22.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.25.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.13.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.26.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.0.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.5.ln_1.bias', 'geometry_encoder.points_pos_enc_project.bias', 'backbone.vision_backbone.trunk.blocks.0.norm2.bias', 'geometry_encoder.encode.1.self_attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.4.mlp.c_proj.bias', 'transformer.encoder.layers.4.self_attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.16.attn.out_proj.bias', 'geometry_encoder.encode.2.cross_attn_image.out_proj.bias', 'backbone.vision_backbone.trunk.blocks.14.attn.proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.mlp.c_fc.bias', 'transformer.decoder.layers.1.ca_text.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.15.attn.out_proj.bias', 'transformer.decoder.layers.5.norm1.bias', 'backbone.vision_backbone.trunk.blocks.1.mlp.fc2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.17.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.1.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.1.mlp.c_proj.bias', 'geometry_encoder.encode.1.cross_attn_image.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.14.mlp.c_proj.bias', 'backbone.vision_backbone.trunk.blocks.2.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.20.attn.in_proj_bias', 'geometry_encoder.encode.2.linear1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.20.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.23.mlp.c_proj.bias', 'geometry_encoder.boxes_pos_enc_project.bias', 'backbone.vision_backbone.trunk.blocks.10.mlp.fc1.bias', 'transformer.decoder.layers.1.catext_norm.bias', 'transformer.decoder.layers.4.norm1.bias', 'transformer.decoder.layers.3.norm1.bias', 'transformer.decoder.layers.2.cross_attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.6.attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.23.ln_1.bias', 'transformer.decoder.layers.3.ca_text.out_proj.bias', 'backbone.vision_backbone.trunk.blocks.24.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.12.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.24.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.27.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.11.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.3.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.20.norm1.bias', 'geometry_encoder.encode.1.linear1.bias', 'backbone.vision_backbone.trunk.blocks.22.attn.qkv.bias', 'transformer.decoder.layers.5.ca_text.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.14.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.29.attn.proj.bias', 'transformer.decoder.layers.3.cross_attn.in_proj_bias', 'transformer.decoder.layers.2.ca_text.in_proj_bias', 'transformer.decoder.layers.3.catext_norm.bias', 'backbone.language_backbone.encoder.transformer.resblocks.21.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.14.norm1.bias', 'backbone.vision_backbone.trunk.blocks.26.mlp.fc2.bias', 'transformer.decoder.layers.4.linear1.bias', 'backbone.vision_backbone.trunk.blocks.5.norm2.bias', 'backbone.vision_backbone.trunk.blocks.2.attn.proj.bias', 'backbone.vision_backbone.convs.2.conv_1x1.bias', 'transformer.decoder.layers.2.self_attn.in_proj_bias', 'backbone.vision_backbone.trunk.blocks.15.mlp.fc1.bias', 'transformer.encoder.layers.1.linear1.bias', 'transformer.encoder.layers.4.linear1.bias', 'backbone.vision_backbone.trunk.blocks.16.attn.proj.bias', 'transformer.decoder.layers.5.cross_attn.in_proj_bias', 'backbone.vision_backbone.trunk.blocks.31.attn.qkv.bias', 'backbone.language_backbone.encoder.transformer.resblocks.19.attn.out_proj.bias', 'backbone.vision_backbone.trunk.blocks.16.mlp.fc1.bias', 'backbone.vision_backbone.trunk.blocks.24.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.14.mlp.c_fc.bias', 'backbone.language_backbone.encoder.transformer.resblocks.23.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.16.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.19.mlp.fc2.bias', 'transformer.decoder.bbox_embed.layers.1.bias', 'backbone.vision_backbone.trunk.blocks.28.attn.proj.bias', 'backbone.vision_backbone.trunk.blocks.4.norm2.bias', 'transformer.decoder.layers.4.ca_text.out_proj.bias', 'backbone.vision_backbone.trunk.blocks.18.norm1.bias', 'transformer.encoder.layers.5.norm2.bias', 'backbone.vision_backbone.trunk.blocks.27.mlp.fc1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.14.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.13.ln_2.bias', 'transformer.decoder.layers.4.ca_text.in_proj_bias', 'backbone.vision_backbone.trunk.blocks.6.attn.qkv.bias', 'geometry_encoder.points_direct_project.bias', 'transformer.decoder.layers.3.cross_attn.out_proj.bias', 'backbone.vision_backbone.trunk.blocks.20.attn.qkv.bias', 'transformer.decoder.layers.1.norm3.bias', 'backbone.vision_backbone.trunk.blocks.18.mlp.fc1.bias', 'transformer.encoder.layers.0.norm1.bias', 'backbone.vision_backbone.trunk.blocks.20.attn.proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.23.mlp.c_fc.bias', 'dot_prod_scoring.prompt_proj.bias', 'transformer.encoder.layers.2.self_attn.in_proj_bias', 'geometry_encoder.points_pool_project.bias', 'backbone.vision_backbone.trunk.blocks.3.norm2.bias', 'transformer.decoder.layers.5.self_attn.in_proj_bias', 'transformer.encoder.layers.4.cross_attn_image.in_proj_bias', 'transformer.decoder.layers.0.cross_attn.in_proj_bias', 'transformer.decoder.boxRPB_embed_x.layers.0.bias', 'backbone.vision_backbone.trunk.blocks.11.norm1.bias', 'transformer.decoder.layers.4.self_attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.16.attn.in_proj_bias', 'transformer.encoder.layers.5.linear2.bias', 'transformer.decoder.layers.5.self_attn.out_proj.bias', 'backbone.vision_backbone.trunk.blocks.6.attn.proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.21.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.22.attn.in_proj_bias', 'geometry_encoder.encode.0.norm3.bias', 'backbone.vision_backbone.trunk.blocks.7.mlp.fc2.bias', 'transformer.decoder.layers.4.cross_attn.in_proj_bias', 'backbone.vision_backbone.trunk.blocks.6.norm2.bias', 'geometry_encoder.encode.1.linear2.bias', 'transformer.decoder.presence_token_out_norm.bias', 'transformer.decoder.layers.2.cross_attn.in_proj_bias', 'transformer.decoder.boxRPB_embed_y.layers.0.bias', 'backbone.language_backbone.encoder.transformer.resblocks.11.ln_2.bias', 'backbone.vision_backbone.trunk.blocks.0.attn.proj.bias', 'transformer.decoder.presence_token_head.layers.2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.10.ln_2.bias', 'transformer.encoder.layers.3.linear2.bias', 'geometry_encoder.encode.1.norm1.bias', 'backbone.vision_backbone.convs.2.conv_3x3.bias', 'backbone.vision_backbone.trunk.blocks.30.norm1.bias', 'backbone.vision_backbone.trunk.blocks.20.mlp.fc2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.22.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.0.attn.in_proj_bias', 'backbone.vision_backbone.trunk.blocks.5.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.24.norm2.bias', 'transformer.encoder.layers.4.linear2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.6.ln_2.bias', 'transformer.decoder.layers.4.cross_attn.out_proj.bias', 'transformer.decoder.boxRPB_embed_x.layers.1.bias', 'backbone.vision_backbone.trunk.blocks.8.norm2.bias', 'backbone.vision_backbone.trunk.blocks.27.norm2.bias', 'backbone.vision_backbone.trunk.blocks.19.attn.proj.bias', 'transformer.encoder.layers.5.norm1.bias', 'transformer.decoder.layers.1.cross_attn.out_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.21.mlp.c_fc.bias', 'backbone.vision_backbone.trunk.blocks.30.mlp.fc1.bias', 'backbone.vision_backbone.trunk.ln_pre.bias', 'backbone.vision_backbone.trunk.blocks.28.attn.qkv.bias', 'backbone.vision_backbone.trunk.blocks.12.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.2.attn.out_proj.bias', 'backbone.vision_backbone.trunk.blocks.19.norm2.bias', 'geometry_encoder.encode.2.cross_attn_image.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.8.mlp.c_proj.bias', 'backbone.language_backbone.encoder.transformer.resblocks.13.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.19.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.0.ln_2.bias', 'transformer.encoder.layers.0.self_attn.out_proj.bias', 'transformer.decoder.layers.4.norm2.bias', 'backbone.vision_backbone.convs.0.conv_3x3.bias', 'backbone.vision_backbone.trunk.blocks.27.mlp.fc2.bias', 'backbone.vision_backbone.trunk.blocks.25.norm1.bias', 'transformer.encoder.layers.2.linear2.bias', 'transformer.decoder.layers.2.norm2.bias', 'transformer.encoder.layers.5.cross_attn_image.out_proj.bias', 'backbone.language_backbone.resizer.bias', 'transformer.decoder.boxRPB_embed_y.layers.1.bias', 'backbone.vision_backbone.trunk.blocks.1.attn.proj.bias', 'transformer.encoder.layers.0.cross_attn_image.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.1.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.19.attn.in_proj_bias', 'backbone.language_backbone.encoder.transformer.resblocks.0.attn.out_proj.bias', 'backbone.vision_backbone.trunk.blocks.22.norm1.bias', 'transformer.encoder.layers.2.self_attn.out_proj.bias', 'transformer.encoder.layers.2.norm1.bias', 'backbone.vision_backbone.trunk.blocks.29.attn.qkv.bias', 'backbone.language_backbone.encoder.transformer.resblocks.7.ln_2.bias', 'transformer.decoder.layers.2.linear1.bias', 'backbone.vision_backbone.trunk.blocks.28.norm2.bias', 'backbone.vision_backbone.trunk.blocks.9.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.12.mlp.c_proj.bias', 'backbone.vision_backbone.trunk.blocks.28.norm1.bias', 'transformer.decoder.layers.3.norm3.bias', 'backbone.vision_backbone.trunk.blocks.4.norm1.bias', 'backbone.vision_backbone.trunk.blocks.30.norm2.bias', 'transformer.encoder.layers.4.cross_attn_image.out_proj.bias', 'transformer.decoder.layers.1.linear1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.8.ln_2.bias', 'transformer.encoder.layers.0.norm2.bias'}
+INFO 2026-11-05 05:52:05,488 optimizer.py: 219: Matches for module_cls_name [torch.nn.LayerNorm]: {'backbone.language_backbone.encoder.transformer.resblocks.18.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.9.ln_2.bias', 'backbone.vision_backbone.trunk.blocks.13.norm1.bias', 'transformer.encoder.layers.3.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.2.ln_2.bias', 'transformer.encoder.layers.3.norm1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.7.ln_2.weight', 'transformer.encoder.layers.1.norm3.bias', 'transformer.decoder.layers.0.norm2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.16.ln_1.weight', 'transformer.encoder.layers.3.norm2.weight', 'backbone.vision_backbone.trunk.blocks.12.norm1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.14.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.15.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.8.norm1.weight', 'transformer.encoder.layers.1.norm1.bias', 'backbone.vision_backbone.trunk.blocks.12.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.16.ln_2.weight', 'backbone.vision_backbone.trunk.blocks.6.norm1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.4.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.20.ln_1.weight', 'transformer.decoder.layers.5.norm3.bias', 'backbone.vision_backbone.trunk.blocks.9.norm2.weight', 'transformer.decoder.layers.0.norm3.bias', 'backbone.vision_backbone.trunk.blocks.7.norm2.weight', 'backbone.vision_backbone.trunk.blocks.17.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.15.ln_2.weight', 'backbone.vision_backbone.trunk.blocks.13.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.4.ln_2.bias', 'backbone.vision_backbone.trunk.blocks.18.norm1.weight', 'backbone.vision_backbone.trunk.blocks.16.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.1.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.7.ln_1.weight', 'geometry_encoder.encode.1.norm1.weight', 'transformer.decoder.layers.2.norm1.bias', 'geometry_encoder.encode.0.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.19.ln_1.weight', 'backbone.language_backbone.encoder.ln_final.weight', 'transformer.decoder.layers.2.norm3.weight', 'backbone.language_backbone.encoder.transformer.resblocks.11.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.2.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.10.norm2.bias', 'backbone.vision_backbone.trunk.blocks.18.norm2.weight', 'transformer.encoder.layers.4.norm1.bias', 'transformer.encoder.layers.5.norm2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.7.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.27.norm1.weight', 'backbone.vision_backbone.trunk.blocks.13.norm2.weight', 'backbone.vision_backbone.trunk.blocks.1.norm1.bias', 'transformer.decoder.layers.2.catext_norm.bias', 'transformer.encoder.layers.5.norm1.weight', 'backbone.vision_backbone.trunk.blocks.3.norm2.weight', 'transformer.decoder.norm.bias', 'backbone.language_backbone.encoder.transformer.resblocks.17.ln_2.bias', 'backbone.vision_backbone.trunk.blocks.23.norm2.weight', 'transformer.encoder.layers.2.norm1.weight', 'backbone.vision_backbone.trunk.blocks.29.norm1.bias', 'backbone.vision_backbone.trunk.blocks.29.norm2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.9.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.11.norm2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.17.ln_2.weight', 'transformer.decoder.layers.1.norm2.bias', 'geometry_encoder.encode.0.norm1.weight', 'dot_prod_scoring.prompt_mlp.out_norm.bias', 'backbone.vision_backbone.trunk.blocks.21.norm1.weight', 'transformer.encoder.layers.0.norm3.weight', 'backbone.vision_backbone.trunk.blocks.18.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.23.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.20.ln_2.bias', 'transformer.encoder.layers.4.norm2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.10.ln_1.weight', 'backbone.vision_backbone.trunk.blocks.15.norm2.bias', 'transformer.decoder.layers.3.norm3.weight', 'backbone.language_backbone.encoder.transformer.resblocks.0.ln_1.weight', 'backbone.vision_backbone.trunk.blocks.8.norm2.weight', 'transformer.decoder.layers.4.catext_norm.weight', 'backbone.vision_backbone.trunk.blocks.31.norm2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.22.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.17.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.ln_1.bias', 'transformer.decoder.layers.0.catext_norm.weight', 'backbone.language_backbone.encoder.transformer.resblocks.15.ln_2.bias', 'transformer.decoder.layers.1.norm1.bias', 'transformer.decoder.layers.3.norm2.bias', 'transformer.decoder.layers.3.norm2.weight', 'backbone.vision_backbone.trunk.blocks.20.norm2.weight', 'backbone.vision_backbone.trunk.blocks.21.norm1.bias', 'backbone.vision_backbone.trunk.blocks.14.norm1.weight', 'transformer.decoder.layers.5.catext_norm.bias', 'backbone.vision_backbone.trunk.blocks.14.norm2.bias', 'geometry_encoder.encode.2.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.18.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.19.ln_2.weight', 'backbone.vision_backbone.trunk.blocks.17.norm2.bias', 'backbone.vision_backbone.trunk.blocks.26.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.13.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.15.ln_1.weight', 'backbone.vision_backbone.trunk.blocks.7.norm1.bias', 'transformer.encoder.layers.5.norm3.bias', 'backbone.vision_backbone.trunk.blocks.31.norm1.bias', 'backbone.vision_backbone.trunk.blocks.3.norm1.weight', 'geometry_encoder.img_pre_norm.weight', 'transformer.encoder.layers.3.norm1.bias', 'transformer.decoder.layers.1.norm1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.14.ln_2.bias', 'backbone.vision_backbone.trunk.blocks.10.norm2.weight', 'backbone.vision_backbone.trunk.blocks.23.norm1.bias', 'geometry_encoder.norm.weight', 'backbone.vision_backbone.trunk.blocks.7.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.3.ln_2.weight', 'backbone.vision_backbone.trunk.blocks.1.norm1.weight', 'backbone.vision_backbone.trunk.blocks.15.norm1.bias', 'backbone.vision_backbone.trunk.blocks.10.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.18.ln_1.bias', 'geometry_encoder.encode.0.norm3.weight', 'backbone.vision_backbone.trunk.blocks.0.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.20.ln_1.bias', 'geometry_encoder.norm.bias', 'backbone.language_backbone.encoder.transformer.resblocks.12.ln_1.bias', 'transformer.decoder.norm.weight', 'geometry_encoder.encode.1.norm2.weight', 'backbone.vision_backbone.trunk.blocks.11.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.12.ln_2.bias', 'backbone.vision_backbone.trunk.blocks.2.norm2.bias', 'backbone.vision_backbone.trunk.blocks.20.norm1.weight', 'transformer.encoder.layers.3.norm3.bias', 'backbone.vision_backbone.trunk.blocks.29.norm1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.10.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.4.ln_1.weight', 'backbone.vision_backbone.trunk.blocks.31.norm1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.13.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.6.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.23.norm2.bias', 'transformer.encoder.layers.0.norm3.bias', 'geometry_encoder.encode.1.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.9.ln_2.weight', 'backbone.vision_backbone.trunk.blocks.12.norm2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.0.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.21.norm2.weight', 'backbone.vision_backbone.trunk.blocks.25.norm1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.22.ln_2.bias', 'backbone.vision_backbone.trunk.blocks.29.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.5.ln_2.bias', 'backbone.vision_backbone.trunk.blocks.26.norm2.weight', 'transformer.decoder.layers.5.norm2.bias', 'transformer.decoder.layers.0.norm2.bias', 'transformer.encoder.layers.4.norm3.bias', 'backbone.vision_backbone.trunk.blocks.17.norm1.weight', 'dot_prod_scoring.prompt_mlp.out_norm.weight', 'backbone.vision_backbone.trunk.blocks.20.norm2.bias', 'backbone.vision_backbone.trunk.blocks.16.norm2.weight', 'backbone.vision_backbone.trunk.blocks.19.norm1.bias', 'transformer.decoder.layers.3.norm1.weight', 'transformer.encoder.layers.1.norm3.weight', 'transformer.encoder.layers.0.norm2.weight', 'transformer.decoder.layers.0.norm1.bias', 'transformer.encoder.layers.0.norm1.weight', 'backbone.vision_backbone.trunk.blocks.21.norm2.bias', 'backbone.vision_backbone.trunk.blocks.28.norm2.weight', 'backbone.vision_backbone.trunk.blocks.22.norm2.bias', 'backbone.vision_backbone.trunk.blocks.27.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.8.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.11.ln_1.weight', 'backbone.vision_backbone.trunk.blocks.5.norm1.bias', 'transformer.decoder.layers.5.catext_norm.weight', 'backbone.vision_backbone.trunk.blocks.24.norm2.weight', 'transformer.decoder.layers.2.norm3.bias', 'transformer.decoder.layers.5.norm1.weight', 'transformer.decoder.layers.4.norm3.bias', 'backbone.vision_backbone.trunk.blocks.1.norm2.bias', 'geometry_encoder.encode.2.norm1.bias', 'geometry_encoder.encode_norm.bias', 'transformer.encoder.layers.4.norm2.bias', 'backbone.vision_backbone.trunk.blocks.9.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.21.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.22.ln_2.weight', 'transformer.encoder.layers.2.norm3.weight', 'backbone.vision_backbone.trunk.blocks.15.norm1.weight', 'geometry_encoder.encode.2.norm2.weight', 'geometry_encoder.encode.0.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.8.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.11.ln_1.bias', 'transformer.encoder.layers.2.norm2.bias', 'backbone.vision_backbone.trunk.blocks.6.norm1.bias', 'transformer.decoder.layers.0.catext_norm.bias', 'backbone.vision_backbone.trunk.blocks.16.norm1.weight', 'backbone.vision_backbone.trunk.ln_pre.weight', 'backbone.language_backbone.encoder.transformer.resblocks.1.ln_2.bias', 'transformer.encoder.layers.1.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.5.ln_1.weight', 'geometry_encoder.img_pre_norm.bias', 'backbone.vision_backbone.trunk.blocks.8.norm1.bias', 'transformer.encoder.layers.2.norm3.bias', 'backbone.language_backbone.encoder.transformer.resblocks.2.ln_2.weight', 'backbone.vision_backbone.trunk.blocks.31.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.6.ln_1.weight', 'backbone.vision_backbone.trunk.blocks.30.norm2.weight', 'transformer.decoder.layers.1.norm3.weight', 'geometry_encoder.encode.2.norm3.bias', 'backbone.vision_backbone.trunk.blocks.15.norm2.weight', 'backbone.vision_backbone.trunk.blocks.2.norm2.weight', 'geometry_encoder.encode.1.norm3.bias', 'transformer.decoder.presence_token_out_norm.weight', 'transformer.encoder.layers.4.norm3.weight', 'transformer.decoder.layers.2.norm2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.16.ln_2.bias', 'transformer.decoder.layers.5.norm3.weight', 'backbone.language_backbone.encoder.ln_final.bias', 'backbone.language_backbone.encoder.transformer.resblocks.19.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.14.ln_2.weight', 'transformer.decoder.layers.4.catext_norm.bias', 'backbone.language_backbone.encoder.transformer.resblocks.17.ln_1.weight', 'backbone.vision_backbone.trunk.blocks.28.norm1.weight', 'backbone.vision_backbone.trunk.blocks.16.norm1.bias', 'backbone.vision_backbone.trunk.blocks.11.norm1.weight', 'backbone.vision_backbone.trunk.blocks.3.norm1.bias', 'backbone.vision_backbone.trunk.blocks.25.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.13.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.26.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.5.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.0.norm2.bias', 'backbone.vision_backbone.trunk.blocks.2.norm1.weight', 'transformer.decoder.layers.1.catext_norm.weight', 'backbone.language_backbone.encoder.transformer.resblocks.12.ln_1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.9.ln_1.weight', 'backbone.vision_backbone.trunk.blocks.7.norm1.weight', 'backbone.vision_backbone.trunk.blocks.9.norm1.weight', 'transformer.decoder.layers.5.norm1.bias', 'backbone.vision_backbone.trunk.blocks.4.norm1.weight', 'transformer.decoder.layers.3.catext_norm.weight', 'backbone.language_backbone.encoder.transformer.resblocks.18.ln_1.weight', 'transformer.decoder.layers.5.norm2.weight', 'backbone.vision_backbone.trunk.blocks.2.norm1.bias', 'backbone.vision_backbone.trunk.blocks.4.norm2.weight', 'transformer.decoder.layers.1.catext_norm.bias', 'backbone.vision_backbone.trunk.blocks.25.norm2.weight', 'backbone.vision_backbone.trunk.blocks.1.norm2.weight', 'transformer.decoder.layers.4.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.5.ln_2.weight', 'transformer.decoder.layers.3.norm1.bias', 'transformer.decoder.layers.4.norm1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.23.ln_1.bias', 'transformer.encoder.layers.3.norm3.weight', 'transformer.decoder.layers.0.norm3.weight', 'backbone.vision_backbone.trunk.blocks.20.norm1.bias', 'transformer.encoder.layers.2.norm2.weight', 'geometry_encoder.encode.2.norm3.weight', 'backbone.language_backbone.encoder.transformer.resblocks.0.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.10.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.14.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.12.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.8.ln_2.weight', 'transformer.decoder.layers.3.catext_norm.bias', 'backbone.language_backbone.encoder.transformer.resblocks.21.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.14.norm1.bias', 'backbone.vision_backbone.trunk.blocks.5.norm2.bias', 'backbone.vision_backbone.trunk.blocks.0.norm2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.1.ln_1.weight', 'geometry_encoder.encode_norm.weight', 'backbone.vision_backbone.trunk.blocks.6.norm2.weight', 'backbone.vision_backbone.trunk.blocks.24.norm1.bias', 'geometry_encoder.encode.2.norm1.weight', 'backbone.vision_backbone.trunk.blocks.10.norm1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.16.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.23.ln_2.weight', 'backbone.vision_backbone.trunk.blocks.4.norm2.bias', 'backbone.vision_backbone.trunk.blocks.18.norm1.bias', 'backbone.vision_backbone.trunk.blocks.30.norm1.weight', 'transformer.encoder.layers.5.norm2.bias', 'backbone.vision_backbone.trunk.blocks.23.norm1.weight', 'backbone.vision_backbone.trunk.blocks.22.norm2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.13.ln_2.bias', 'transformer.decoder.layers.1.norm3.bias', 'transformer.encoder.layers.0.norm1.bias', 'transformer.encoder.layers.4.norm1.weight', 'backbone.vision_backbone.trunk.blocks.13.norm1.weight', 'backbone.vision_backbone.trunk.blocks.3.norm2.bias', 'transformer.decoder.layers.1.norm2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.2.ln_1.weight', 'backbone.vision_backbone.trunk.blocks.11.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.21.ln_2.bias', 'geometry_encoder.encode.0.norm3.bias', 'backbone.vision_backbone.trunk.blocks.17.norm2.weight', 'backbone.vision_backbone.trunk.blocks.27.norm2.weight', 'backbone.vision_backbone.trunk.blocks.6.norm2.bias', 'backbone.vision_backbone.trunk.blocks.0.norm1.weight', 'transformer.decoder.presence_token_out_norm.bias', 'backbone.language_backbone.encoder.transformer.resblocks.11.ln_2.bias', 'geometry_encoder.encode.0.norm2.weight', 'transformer.encoder.layers.5.norm3.weight', 'backbone.language_backbone.encoder.transformer.resblocks.10.ln_2.bias', 'geometry_encoder.encode.1.norm1.bias', 'transformer.decoder.layers.2.catext_norm.weight', 'backbone.language_backbone.encoder.transformer.resblocks.23.ln_1.weight', 'backbone.vision_backbone.trunk.blocks.30.norm1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.22.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.22.norm1.weight', 'backbone.vision_backbone.trunk.blocks.24.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.4.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.6.ln_2.bias', 'backbone.vision_backbone.trunk.blocks.8.norm2.bias', 'backbone.vision_backbone.trunk.blocks.27.norm2.bias', 'transformer.encoder.layers.5.norm1.bias', 'backbone.vision_backbone.trunk.ln_pre.bias', 'backbone.vision_backbone.trunk.blocks.14.norm2.weight', 'backbone.vision_backbone.trunk.blocks.12.norm2.bias', 'backbone.vision_backbone.trunk.blocks.19.norm2.bias', 'transformer.decoder.layers.4.norm3.weight', 'transformer.encoder.layers.1.norm2.weight', 'geometry_encoder.encode.1.norm3.weight', 'backbone.language_backbone.encoder.transformer.resblocks.21.ln_2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.19.ln_1.bias', 'backbone.language_backbone.encoder.transformer.resblocks.20.ln_2.weight', 'transformer.decoder.layers.4.norm2.weight', 'backbone.language_backbone.encoder.transformer.resblocks.0.ln_2.bias', 'backbone.vision_backbone.trunk.blocks.24.norm1.weight', 'transformer.decoder.layers.4.norm2.bias', 'backbone.vision_backbone.trunk.blocks.25.norm1.bias', 'transformer.decoder.layers.2.norm2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.1.ln_1.bias', 'backbone.vision_backbone.trunk.blocks.19.norm2.weight', 'backbone.vision_backbone.trunk.blocks.22.norm1.bias', 'transformer.decoder.layers.0.norm1.weight', 'transformer.encoder.layers.2.norm1.bias', 'backbone.vision_backbone.trunk.blocks.5.norm1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.7.ln_2.bias', 'backbone.language_backbone.encoder.transformer.resblocks.6.ln_2.weight', 'transformer.decoder.layers.2.norm1.weight', 'backbone.vision_backbone.trunk.blocks.28.norm2.bias', 'backbone.vision_backbone.trunk.blocks.19.norm1.weight', 'backbone.vision_backbone.trunk.blocks.9.norm2.bias', 'transformer.encoder.layers.1.norm1.weight', 'backbone.vision_backbone.trunk.blocks.28.norm1.bias', 'transformer.decoder.layers.3.norm3.bias', 'backbone.vision_backbone.trunk.blocks.4.norm1.bias', 'backbone.vision_backbone.trunk.blocks.5.norm2.weight', 'backbone.vision_backbone.trunk.blocks.30.norm2.bias', 'backbone.vision_backbone.trunk.blocks.26.norm1.weight', 'backbone.language_backbone.encoder.transformer.resblocks.8.ln_2.bias', 'transformer.encoder.layers.0.norm2.bias'} 
+/root/miniconda3/envs/uly/lib/python3.12/site-packages/torch/distributed/distributed_c10d.py:4876: UserWarning: barrier(): using the device under current context. You can specify `device_id` in `init_process_group` to mute this warning.
+  warnings.warn(  # warn only once
+Raw dataset length = 196
+INFO 2026-11-05 05:52:11,859 train_utils.py: 269: Val Epoch: [0][  0/196] | Batch Time: 5.70 (5.70) | Data Time: 0.21 (0.21) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 00m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:52:13,978 train_utils.py: 269: Val Epoch: [0][ 10/196] | Batch Time: 0.20 (0.71) | Data Time: 0.04 (0.07) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 00m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:52:16,399 train_utils.py: 269: Val Epoch: [0][ 20/196] | Batch Time: 0.41 (0.49) | Data Time: 0.27 (0.08) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 00m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:52:18,477 train_utils.py: 269: Val Epoch: [0][ 30/196] | Batch Time: 0.20 (0.40) | Data Time: 0.03 (0.07) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 00m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:52:20,495 train_utils.py: 269: Val Epoch: [0][ 40/196] | Batch Time: 0.23 (0.35) | Data Time: 0.03 (0.06) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 00m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:52:22,477 train_utils.py: 269: Val Epoch: [0][ 50/196] | Batch Time: 0.20 (0.32) | Data Time: 0.03 (0.06) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 00m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:52:25,534 train_utils.py: 269: Val Epoch: [0][ 60/196] | Batch Time: 0.48 (0.32) | Data Time: 0.31 (0.07) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 00m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:52:28,806 train_utils.py: 269: Val Epoch: [0][ 70/196] | Batch Time: 0.24 (0.32) | Data Time: 0.03 (0.08) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 00m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:52:30,773 train_utils.py: 269: Val Epoch: [0][ 80/196] | Batch Time: 0.21 (0.30) | Data Time: 0.03 (0.07) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 00m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:52:32,798 train_utils.py: 269: Val Epoch: [0][ 90/196] | Batch Time: 0.21 (0.29) | Data Time: 0.07 (0.07) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 00m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:52:34,787 train_utils.py: 269: Val Epoch: [0][100/196] | Batch Time: 0.20 (0.28) | Data Time: 0.04 (0.07) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 00m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:52:38,627 train_utils.py: 269: Val Epoch: [0][110/196] | Batch Time: 0.29 (0.29) | Data Time: 0.12 (0.08) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 00m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:52:43,347 train_utils.py: 269: Val Epoch: [0][120/196] | Batch Time: 0.43 (0.31) | Data Time: 0.26 (0.10) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 01m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:52:46,212 train_utils.py: 269: Val Epoch: [0][130/196] | Batch Time: 0.33 (0.31) | Data Time: 0.18 (0.10) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 01m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:52:49,490 train_utils.py: 269: Val Epoch: [0][140/196] | Batch Time: 0.18 (0.31) | Data Time: 0.03 (0.11) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 01m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:52:53,939 train_utils.py: 269: Val Epoch: [0][150/196] | Batch Time: 0.51 (0.32) | Data Time: 0.34 (0.12) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 01m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:52:58,207 train_utils.py: 269: Val Epoch: [0][160/196] | Batch Time: 0.21 (0.32) | Data Time: 0.06 (0.12) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 01m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:53:00,845 train_utils.py: 269: Val Epoch: [0][170/196] | Batch Time: 0.52 (0.32) | Data Time: 0.33 (0.12) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 01m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:53:03,198 train_utils.py: 269: Val Epoch: [0][180/196] | Batch Time: 0.22 (0.32) | Data Time: 0.08 (0.12) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 01m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:53:07,454 train_utils.py: 269: Val Epoch: [0][190/196] | Batch Time: 0.53 (0.32) | Data Time: 0.35 (0.13) | Mem (GB): 8.00 (8.00/8.00) | Time Elapsed: 00d 00h 01m | Losses/val_all_loss: 0.00e+00 (0.00e+00) | Losses/val_default_loss: 0.00e+00 (0.00e+00) | val_roboflow100/detection/: 0.0000
+INFO 2026-11-05 05:53:09,082 trainer.py:1049: Estimated time remaining: 00d 00h 01m
+INFO 2026-11-05 05:53:09,083 trainer.py: 991: Synchronizing meters
+INFO 2026-11-05 05:53:09,083 coco_writer.py: 131: Prediction Dumper: Synchronizing between processes
+INFO 2026-11-05 05:53:09,083 coco_writer.py: 166: Prediction Dumper: Gathering predictions from all processes
+INFO 2026-11-05 05:53:09,395 coco_writer.py: 147: Prediction Dumper: Dumping merged predictions to /root/runs/sam3ft-muntrungca-eval/valid_ft/dumps/roboflow/mun-trung-ca/coco_predictions_bbox.json
+INFO 2026-11-05 05:53:09,507 coco_eval_offline.py: 147: OfflineCoco evaluator: Loading groundtruth
+loading annotations into memory...
+Done (t=0.00s)
+creating index...
+index created!
+INFO 2026-11-05 05:53:09,509 coco_eval_offline.py: 151: Coco evaluator: Creating the result file
+Loading and preparing results...
+DONE (t=0.03s)
+creating index...
+index created!
+INFO 2026-11-05 05:53:09,540 coco_eval_offline.py: 155: Coco evaluator: Running evaluation
+Running per image evaluation...
+Evaluate annotation type *bbox*
+DONE (t=1.03s).
+Accumulating evaluation results...
+DONE (t=0.07s).
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.355
+ Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.724
+ Average Precision  (AP) @[ IoU=0.75      | area=   all | maxDets=100 ] = 0.338
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.380
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.310
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.355
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=  1 ] = 0.074
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets= 10 ] = 0.380
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.578
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.574
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.544
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.735
+INFO 2026-11-05 05:53:10,645 trainer.py: 763: Meters: {'Meters_train/val_roboflow100/detection/coco_eval_bbox_AP': np.float64(0.3551399228935336), 'Meters_train/val_roboflow100/detection/coco_eval_bbox_AP_50': np.float64(0.7235439584782715), 'Meters_train/val_roboflow100/detection/coco_eval_bbox_AP_75': np.float64(0.33836145276807655), 'Meters_train/val_roboflow100/detection/coco_eval_bbox_AP_small': np.float64(0.3804512790452393), 'Meters_train/val_roboflow100/detection/coco_eval_bbox_AP_medium': np.float64(0.31009984622877995), 'Meters_train/val_roboflow100/detection/coco_eval_bbox_AP_large': np.float64(0.354935428165821), 'Meters_train/val_roboflow100/detection/coco_eval_bbox_AR_maxDets@1': np.float64(0.07398201525625349), 'Meters_train/val_roboflow100/detection/coco_eval_bbox_AR_maxDets@10': np.float64(0.380386480663489), 'Meters_train/val_roboflow100/detection/coco_eval_bbox_AR_maxDets@100': np.float64(0.5779967315043908), 'Meters_train/val_roboflow100/detection/coco_eval_bbox_AR_small': np.float64(0.5744392486945678), 'Meters_train/val_roboflow100/detection/coco_eval_bbox_AR_medium': np.float64(0.5438237702943585), 'Meters_train/val_roboflow100/detection/coco_eval_bbox_AR_large': np.float64(0.7352941176470588), 'Losses/val_all_loss': 0, 'Losses/val_default_loss': 0, 'Losses/val_roboflow100_core_loss': 0.0, 'Trainer/where': 0.0, 'Trainer/epoch': 0, 'Trainer/steps_val': 196}
+[rank0]:[W1105 05:53:11.628237597 ProcessGroupNCCL.cpp:1524] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())

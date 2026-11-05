@@ -1,0 +1,55 @@
+# SAM3FT-001 决策记录（Lead）
+
+日期：2026-11-05 · 实验：SAM3FT-001（在 SKIN-E001 框架下的 SAM3 原生微调轮）
+
+## 1. 现象与证据
+- 现象：现有 mun-trung-ca 皮肤检测数据为 bbox 标注（YOLO detect，无像素真值、无确认阴性图）；目标是用官方 SAM3 原生训练流程（README_TRAIN.md）在该数据上微调，提升皮肤场景检测/分割质量。
+- 证据链：数据 COCO 转换（0 结构问题/0 哈希失配/0 跨划分重复）；8 epoch 官方全参微调（纯框，enable_segmentation=False，res 1008、bs1、bf16、seed123）；trainer 固化权重并双侧哈希；evaluator 独立评估（val 官方 COCO bbox + 阈值扫描 + 尺度分层）。
+
+## 2. 本轮假设 / 主要改动 / 固定项
+- 唯一主要改动：用官方 SAM3 训练框架对 mun-trung-ca 数据做全参微调（相对 zero-shot base）。
+- 固定：数据划分（train/valid/test 源自平台导出，未改动）、官方代码版本（含 fused.py 训练补丁，已哈希）、权重来源（/root/models/sam3/sam3.pt 初始化）、评估定义（EVALUATION.md §3.1）。
+- 未做：区域框隔离后的重训、人工标注、文字提示单独验收、高清全脸天然负样本。
+
+## 3. 分项状态（AGENTS.md §5）
+| 字段 | 状态 | 说明 |
+|---|---|---|
+| execution_status | **succeeded** | 训练按配置完成 8/8 epoch；checkpoint 固化并哈希；无崩溃/OOM/NaN |
+| detection_status | **baseline_only（探索）** | 仅报告基线 vs 候选事实，未判"通过"；产品阈值未冻结 |
+| mask_quality_status | **insufficient_evidence** | 无像素真值，掩码质量无法验证（本轮纯框微调） |
+| target_domain_status | **insufficient_evidence** | 无高清全脸/天然阴性目标场景数据 |
+| report_status | **not_assessed** | 本轮的 reporting 层尚未独立测试（R01-R10 未执行） |
+| product_status | **not_ready** | 所有适用产品门槛未满足（阈值、阴性证据、场景证据缺失） |
+| comparison_to_baseline | **improved（valid）** | 见下；test 尚未公布，valid 为同口径提升 |
+
+## 4. 指标（valid，官方 COCO bbox，reference_annotation 口径）
+| run | AP | AP50 | AP75 | AR@100 |
+|---|---|---|---|---|
+| base (zero-shot) | 0.109 | 0.222 | 0.088 | 0.417 |
+| ft | 0.355 | 0.724 | 0.338 | 0.578 |
+逐类 ft AP50：blackheads 0.657、pustules 0.655、whiteheads 0.859。
+thr0.5（reference）：blackheads P=.518 R=.880（TP73/FP68/FN10，每图FP .694，FP图 14/98）；pustules P=.441 R=.779；whiteheads P=.707 R=.903。
+阈值扫描（blackheads，ft）：thr.7 → P .681/R .747（每图FP .296）；thr.5 → P .518/R .880（每图FP .694）。
+样本量：valid 98 图；blackheads 正例图仅 13、83 框 → 图级不确定度大，不做强结论。
+
+## 5. 已知限制 / 证据缺口
+- 无确认阴性图：所有"阴性候选图"只是无标签图，FP 率仅 reference 口径，不能作产品阴性证据（用户最关心的"正常皮肤误报"未能量化）。
+- valid blackheads 样本少；区域框候选 22 张全在 train，训练数据构成含区域级框（未重训，无可回溯敏感性）。
+- 掩码/目标场景/报告层均未验证；痤疮等原有能力是否退化未验证（无保留集）。
+- 评估侧修复：trainer 权重缺 `detector.` 前缀导致首版 ft 评估为随机初始化（AP≈.051，作废）；已用同权重加前缀副本复核（sha256 2a0a2f0d…）与训练侧一致。
+
+## 6. 预算 / 停止原因
+- 实际：训练墙钟 ~89 min（单卡 GPU0 16GB）；评估 ~30 min（GPU0，两次 forward 计算）。
+- 停止原因：达到本轮"完成一次可追溯的官方 SAM3 微调 + 独立评估"的目的；产品级证据（阈值、阴性、场景）依赖用户输入或新数据，无需继续烧预算。
+
+## 7. 决定
+- **保留当前最佳已验证候选**：final/sam3ft_muntrungca_model_only.pth（sha256 ab0dc02f…055b），相对 base 在 valid 上 AP/AP50 明显提升（0.109→0.355 / 0.222→0.724）。
+- 下一步只解决一/两件事（待用户选择/确认）：
+  1) 是否冻结候选显示阈值并公布 held-out test 结果（已安排 evaluator 跑一次 test，仅作最终报告证据，不作产品通过）。
+  2) 若要做产品级判定：需要用户给出"误报容忍/最低召回"门槛，并需提供确认阴性（高清全脸正常皮肤）与目标场景数据；或指定继续训练/伪标签/掩码路线。
+- 产品状态**保持 not_ready**，直到上述条件满足。
+
+## 8. 产物引用
+- 训练交接：runs/SAM3FT-001/train/handoff.md、hash_manifest.md、spec/、artifacts/
+- 评估：runs/SAM3FT-001/evaluation/{evaluation_summary.md, comparison_report.md, data_audit.md, frozen_eval_protocol.md, ckpt_load_fix.md, d02_sensitivity.md, results/, configs/, scripts/}
+- 运行记忆：OPERATION_LOG.md

@@ -76,3 +76,34 @@
 1. trainer 盯训练至 8 epoch（每 epoch checkpoint）→ 哈希/交接。
 2. evaluator CPU 侧核查+eval 配置；训练结束后跑 base vs 微调 val 评估；视 Lead 同意再动 test。
 3. Lead 更新 decision.md 分项状态（execution/detection/mask/product 等）。
+
+## trainer 监控记录（2026-11-05 12:00–12:30 CST，task-1 已 claim）
+- 首次接管核查：GPU0 训练进程 PID 65938 存活，GPU1 被别人占 21.7GB（勿用）。/dev/shm 限制已用 num_workers=0 规避。
+- checkpoint 语义（读 trainer.py / checkpoint_utils.py 核实）：
+  - 每 epoch 末尾 `save_checkpoint(epoch+1)` 写 `checkpoints/checkpoint.pt`（滚动覆盖；10.0GB）。
+  - 编号版 `checkpoint_{epoch}.pt` 仅当 `epoch % save_freq == 0`（save_freq=700），max_epochs=8 下**不会出现** → 只保留最终 `checkpoint.pt`。
+  - checkpoint dict = {model, optimizer, epoch, loss, steps, time_elapsed, best_meter_values, scaler(amp on)}。
+  - resume：`trainer.checkpoint.resume_from` 不存在则 copy 到 save_dir/checkpoint.pt，再由 load_checkpoint 自动加载（含 optimizer/scaler/epoch/steps）。未配 model_weight_initializer → 默认 build_sam3_image_model 硬编码载 /root/models/sam3/sam3.pt。
+- 训练流程核实：mode=train → run_train()（8 轮）→ 末尾必 run_val() 一次（valid 98 图 COCO bbox eval，dumps 到 dumps/roboflow/mun-trung-ca）。
+- 进度：04:01 UTC epoch0 checkpoint.pt 首次写出 → epoch1；04:21 epoch2 step580（0.87s/步，16GB，train_all_loss ~1.12e2 稳）。预计 8 epoch 全程约 05:20 UTC 完成。
+- 配置快照已存本地 runs/SAM3FT-001/train/spec/{config.yaml,config_resolved.yaml}，sha256 与远端一致（1495a4…e39 / 15ffe6…cbfa）。
+- 数据核查（供交接参考）：train coco 694 img / 5821 anns；categories id=1..3 → blackheads/pustules/whiteheads（COCO 1-index，与页面 0-index 差 1，评估侧已由 evaluator 处理）。
+
+## trainer 收尾记录（2026-11-05 13:20–13:45 CST）
+- 训练 + 末尾 run_val(valid) **全部完成**：首个训练步 03:51:11 → 训练结束 05:18:52，run_val 结束 05:20:05 UTC（墙钟 ~89 min）。无 OOM/崩溃/NaN。
+- 每 epoch 末 avg loss：1.35e2→1.18e2→1.13e2→1.12e2→1.10e2→1.06e2→1.07e2→1.05e2；Trainer/where 0.125→0.999 单调升。
+- **run_val(valid 98 图, COCO bbox)**：AP=0.355 / AP50=0.724 / AP75=0.338 / AR@100=0.578（仅供训练侧参考，不替代 evaluator 独立评估）。
+- **checkpoint 固化 + 哈希完成**（详见 runs/SAM3FT-001/train/handoff.md 与 hash_manifest.md，本地镜像在 spec/ artifacts/）：
+  - checkpoint.pt = final/sam3ft_muntrungca_epoch8.pt → sha256 `9630e50c…a297`（含 model 键 1106 张量 + optimizer/epoch=8/scaler/steps={train:5552}）。
+  - model_only.pth → `ab0dc02f…055b`；与完整 checkpoint 的 model 逐张量比对 0 差异。
+  - 训练统计/预测保留在 /root/runs/sam3ft-muntrungca/（train_stats/val_stats/best_stats/dumps/…），本地已拉镜像并核对 sha256。
+- 交接已发给 Lead；评估侧可基于 final/model_only.pth 与 dumps 跑独立评估（val；test held-out）。GPU0 现已空闲，GPU1 仍被他人占用，评估注意别用 GPU1。
+
+## Lead 记录（2026-11-05 14:00–14:10 CST）——评估完成与裁决
+- evaluator 独立评估（valid，79 图级口径见其报告）完整交付：data audit D01-D06 通过（0 结构问题/0 哈希失配/0 跨划分重复；无空标签图=无确认阴性；区域框候选 22 全在 train，valid/test 0 不受影响）。
+- valid 官方 COCO bbox：base AP .109/AP50 .222/AR@100 .417 → ft AP .355/AP50 .724/AR@100 .578；逐类 ft AP50：blackheads .657 / pustules .655 / whiteheads .859；thr0.5（reference）blackheads P .518/R .880（TP73 FP68 FN10，每图FP .694，FP图 14/98），pustules P .441/R .779，whiteheads P .707/R .903。
+- blackheads valid 阈值扫描（ft）：thr .7 → P .681/R .747、每图FP .296；thr .5 → P .518/R .880。
+- 评估侧缺陷修复：trainer 权重无 `detector.` 前缀 → 官方 loader 过滤空（首版 ft 评估 AP≈.051 作废）；evaluator 派生加前缀同权重副本（sha256 2a0a2f0d…，1106/1106 全等）重跑复核通过（ckpt_load_fix.md）。记：train 侧产物应注明键名前缀约定。
+- 边界：mask=insufficient_evidence；target_domain=insufficient_evidence；product=not_ready；detection 只给基线/候选事实不 pass；valid blackheads 仅 13 正例图/83 框（图级不确定度大）。
+- **Lead 裁决**：冻结候选最终评估协议（显示阈值 0.50 + §3.1 匹配 + base/ft 权重版本）→ 对 held-out test(99张) 一次性跑 base+ft 最终评估（无阈值扫描、不反向调参）；并入对比表后 task-2 complete；decision.md 据此完善。
+- 待用户决策项：产品级门槛（误报容忍/最低召回/阴性证据）仍为"待确定"——需要用户确认或提供确认阴性/目标场景数据，Lead 已把该决策问题抛给用户。

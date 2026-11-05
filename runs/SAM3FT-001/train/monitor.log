@@ -1,0 +1,330 @@
+2026-11-05T04:21:32Z [04:21:33] proc=ALIVE
+utc=04:21:33
+2026-11-05 04:21:30,472 train_utils.py: 269: Train Epoch: [2][580/694] | Batch Time: 0.85 (0.87) | Data Time: 0.02 (0.04) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 31m | Losses/train_all_loss: 2.56e+01 (1.12e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 6
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:22:33Z [04:22:34] proc=ALIVE
+utc=04:22:34
+2026-11-05 04:22:31,120 train_utils.py: 269: Train Epoch: [2][650/694] | Batch Time: 0.83 (0.87) | Data Time: 0.02 (0.04) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 32m | Losses/train_all_loss: 3.70e+01 (1.12e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 23
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:23:34Z [04:23:35] proc=ALIVE
+utc=04:23:35
+2026-11-05 04:23:33,413 train_utils.py: 269: Train Epoch: [3][ 10/694] | Batch Time: 0.87 (0.85) | Data Time: 0.03 (0.03) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 33m | Losses/train_all_loss: 2.76e+01 (1.16e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 19
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:24:35Z [04:24:37] proc=ALIVE
+utc=04:24:37
+2026-11-05 04:24:34,972 train_utils.py: 269: Train Epoch: [3][ 80/694] | Batch Time: 0.84 (0.88) | Data Time: 0.03 (0.04) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 34m | Losses/train_all_loss: 4.67e+01 (1.27e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 31
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:25:37Z [04:25:39] proc=ALIVE
+utc=04:25:39
+2026-11-05 04:25:37,824 train_utils.py: 269: Train Epoch: [3][150/694] | Batch Time: 1.00 (0.89) | Data Time: 0.03 (0.04) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 35m | Losses/train_all_loss: 6.55e+01 (1.32e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 9
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:26:39Z [04:26:40] proc=ALIVE
+utc=04:26:40
+2026-11-05 04:26:36,636 train_utils.py: 269: Train Epoch: [3][210/694] | Batch Time: 1.20 (0.91) | Data Time: 0.14 (0.05) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 36m | Losses/train_all_loss: 6.29e+01 (1.27e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 11
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:27:40Z [04:27:43] proc=ALIVE
+utc=04:27:43
+2026-11-05 04:27:40,059 train_utils.py: 269: Train Epoch: [3][270/694] | Batch Time: 0.87 (0.94) | Data Time: 0.05 (0.06) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 37m | Losses/train_all_loss: 7.52e+01 (1.24e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 69
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:28:43Z [04:28:43] proc=ALIVE
+utc=04:28:43
+2026-11-05 04:28:36,308 train_utils.py: 269: Train Epoch: [3][330/694] | Batch Time: 0.87 (0.94) | Data Time: 0.02 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 38m | Losses/train_all_loss: 3.96e+01 (1.19e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 78
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:29:43Z [04:29:44] proc=ALIVE
+utc=04:29:44
+2026-11-05 04:29:43,585 train_utils.py: 269: Train Epoch: [3][400/694] | Batch Time: 1.09 (0.95) | Data Time: 0.03 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 39m | Losses/train_all_loss: 5.49e+01 (1.16e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 85
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:30:44Z [04:30:49] proc=ALIVE
+utc=04:30:49
+2026-11-05 04:30:48,680 train_utils.py: 269: Train Epoch: [3][460/694] | Batch Time: 0.84 (0.96) | Data Time: 0.03 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 40m | Losses/train_all_loss: 3.41e+01 (1.15e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 5
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:31:49Z [04:31:50] proc=ALIVE
+utc=04:31:50
+2026-11-05 04:31:49,913 train_utils.py: 269: Train Epoch: [3][520/694] | Batch Time: 0.85 (0.97) | Data Time: 0.05 (0.08) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 41m | Losses/train_all_loss: 2.36e+02 (1.12e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 100
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:32:50Z [04:32:54] proc=ALIVE
+utc=04:32:54
+2026-11-05 04:32:47,438 train_utils.py: 269: Train Epoch: [3][580/694] | Batch Time: 1.14 (0.97) | Data Time: 0.04 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 42m | Losses/train_all_loss: 3.10e+01 (1.10e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 9
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:33:54Z [04:33:55] proc=ALIVE
+utc=04:33:55
+2026-11-05 04:33:53,353 train_utils.py: 269: Train Epoch: [3][640/694] | Batch Time: 0.88 (0.98) | Data Time: 0.08 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 43m | Losses/train_all_loss: 9.53e+01 (1.11e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 37
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:34:55Z [04:34:55] proc=ALIVE
+utc=04:34:55
+2026-11-05 04:34:42,037 trainer.py: 899: Losses and meters: {'Losses/train_all_loss': 111.68525327797926, 'Losses/train_default_loss': 0, 'Losses/train_all_loss_bbox': 0.025515578677797267, 'Losses/train_all_loss_giou': 0.2899948773578196, 'Losses/train_all_loss_bbox_o2m': 0.15354856172098807, 'Losses/train_all_loss_giou_o2m': 1.8094087506749101, 'Losses/train_all_loss_ce': 0.09364719061289649, 'Losses/train_all_ce_f1': 0.5999396806072862, 'Losses/train_all_presence_loss': 0.0383250343934601, 'Losses/train_all_presence_dec_acc': 0.9817483194966825, 'Losses/train_all_loss_ce_o2m': 0.6183748252029593, 'Losses/train_all_ce_f1_o2m': 0.8651962052515415, 'Losses/train_all_presence_loss_o2m': 0.0, 'Losses/train_all_presence_dec_acc_o2m': 0.0, 'Losses/train_all_loss_bbox_aux_0': 0.028624491177644228, 'Losses/train_all_loss_giou_aux_0': 0.38577321648425944, 'Losses/train_all_loss_bbox_aux_0_o2m': 0.055331729796664085, 'Losses/train_all_loss_giou_aux_0_o2m': 0.7408440937569918, 'Losses/train_all_loss_ce_aux_0': 0.09626429987620423, 'Losses/train_all_ce_f1_aux_0': 0.3846206059598871, 'Losses/train_all_presence_loss_aux_0': 0.03710045163165035, 'Losses/train_all_presence_dec_acc_aux_0': 0.9812680121285771, 'Losses/train_all_loss_ce_aux_0_o2m': 0.19639022607136228, 'Losses/train_all_ce_f1_aux_0_o2m': 0.6507199518597263, 'Losses/train_all_presence_loss_aux_0_o2m': 0.0, 'Losses/train_all_presence_dec_acc_aux_0_o2m': 0.0, 'Losses/train_all_loss_bbox_aux_1': 0.025532968363775645, 'Losses/train_all_loss_giou_aux_1': 0.30584857767442464, 'Losses/train_all_loss_bbox_aux_1_o2m': 0.05003896380992075, 'Losses/train_all_loss_giou_aux_1_o2m': 0.5970369510417026, 'Losses/train_all_loss_ce_aux_1': 0.09858165978271546, 'Losses/train_all_ce_f1_aux_1': 0.5560347914255576, 'Losses/train_all_presence_loss_aux_1': 0.03734194984622984, 'Losses/train_all_presence_dec_acc_aux_1': 0.9817483194966825, 'Losses/train_all_loss_ce_aux_1_o2m': 0.20180383510753427, 'Losses/train_all_ce_f1_aux_1_o2m': 0.9771358068570796, 'Losses/train_all_presence_loss_aux_1_o2m': 0.0, 'Losses/train_all_presence_dec_acc_aux_1_o2m': 0.0, 'Losses/train_all_loss_bbox_aux_2': 0.025413970102996213, 'Losses/train_all_loss_giou_aux_2': 0.2967134382071172, 'Losses/train_all_loss_bbox_aux_2_o2m': 0.049107945508723515, 'Losses/train_all_loss_giou_aux_2_o2m': 0.5763445154304807, 'Losses/train_all_loss_ce_aux_2': 0.09478088122220865, 'Losses/train_all_ce_f1_aux_2': 0.47023483711195524, 'Losses/train_all_presence_loss_aux_2': 0.03810332205390684, 'Losses/train_all_presence_dec_acc_aux_2': 0.9817483194966825, 'Losses/train_all_loss_ce_aux_2_o2m': 0.19889594304780622, 'Losses/train_all_ce_f1_aux_2_o2m': 0.9530745984809286, 'Losses/train_all_presence_loss_aux_2_o2m': 0.0, 'Losses/train_all_presence_dec_acc_aux_2_o2m': 0.0, 'Losses/train_all_loss_bbox_aux_3': 0.025265190169290352, 'Losses/train_all_loss_giou_aux_3': 0.29350389168740004, 'Losses/train_all_loss_bbox_aux_3_o2m': 0.04909831843599247, 'Losses/train_all_loss_giou_aux_3_o2m': 0.5753206272719573, 'Losses/train_all_loss_ce_aux_3': 0.09387693806150149, 'Losses/train_all_ce_f1_aux_3': 0.43463040770753486, 'Losses/train_all_presence_loss_aux_3': 0.038127275925063896, 'Losses/train_all_presence_dec_acc_aux_3': 0.9822286268647878, 'Losses/train_all_loss_ce_aux_3_o2m': 0.19864266721521012, 'Losses/train_all_ce_f1_aux_3_o2m': 0.9024919723603413, 'Losses/train_all_presence_loss_aux_3_o2m': 0.0, 'Losses/train_all_presence_dec_acc_aux_3_o2m': 0.0, 'Losses/train_all_loss_bbox_aux_4': 0.02557310699022265, 'Losses/train_all_loss_giou_aux_4': 0.29168295070142497, 'Losses/train_all_loss_bbox_aux_4_o2m': 0.04760094251421949, 'Losses/train_all_loss_giou_aux_4_o2m': 0.5573802690856395, 'Losses/train_all_loss_ce_aux_4': 0.09356169717860079, 'Losses/train_all_ce_f1_aux_4': 0.5312196007562044, 'Losses/train_all_presence_loss_aux_4': 0.03748316696876982, 'Losses/train_all_presence_dec_acc_aux_4': 0.9822286268647878, 'Losses/train_all_loss_ce_aux_4_o2m': 0.20062606527150664, 'Losses/train_all_ce_f1_aux_4_o2m': 0.9708061755798564, 'Losses/train_all_presence_loss_aux_4_o2m': 0.0, 'Losses/train_all_presence_dec_acc_aux_4_o2m': 0.0, 'Losses/train_all_core_loss': 111.68525327797926, 'Trainer/where': 0.4998198847262248, 'Trainer/epoch': 3, 'Trainer/steps_train': 2776}
+0, 17942, 6
+checkpoint.pt checkpoint.pt.tmp 
+procid: 65936
+2026-11-05T04:35:56Z [04:35:58] proc=ALIVE
+utc=04:35:58
+2026-11-05 04:35:56,572 train_utils.py: 269: Train Epoch: [4][ 60/694] | Batch Time: 1.04 (0.94) | Data Time: 0.23 (0.10) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 45m | Losses/train_all_loss: 1.84e+01 (9.80e+01) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 86
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:36:58Z [04:36:58] proc=ALIVE
+utc=04:36:58
+2026-11-05 04:36:50,679 train_utils.py: 269: Train Epoch: [4][120/694] | Batch Time: 0.86 (0.92) | Data Time: 0.04 (0.08) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 46m | Losses/train_all_loss: 8.12e+01 (1.01e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 100
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:37:58Z [04:38:03] proc=ALIVE
+utc=04:38:03
+2026-11-05 04:38:03,801 train_utils.py: 269: Train Epoch: [4][200/694] | Batch Time: 0.93 (0.92) | Data Time: 0.05 (0.08) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 47m | Losses/train_all_loss: 2.02e+01 (1.01e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 75
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:39:03Z [04:39:04] proc=ALIVE
+utc=04:39:04
+2026-11-05 04:38:59,899 train_utils.py: 269: Train Epoch: [4][260/694] | Batch Time: 0.82 (0.92) | Data Time: 0.03 (0.08) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 48m | Losses/train_all_loss: 9.36e+01 (1.09e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 100
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:40:04Z [04:40:05] proc=ALIVE
+utc=04:40:05
+2026-11-05 04:40:05,085 train_utils.py: 269: Train Epoch: [4][330/694] | Batch Time: 0.85 (0.92) | Data Time: 0.05 (0.08) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 49m | Losses/train_all_loss: 1.42e+02 (1.09e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 34
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:41:05Z [04:41:06] proc=ALIVE
+utc=04:41:06
+2026-11-05 04:41:00,590 train_utils.py: 269: Train Epoch: [4][390/694] | Batch Time: 0.83 (0.92) | Data Time: 0.02 (0.08) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 50m | Losses/train_all_loss: 3.32e+01 (1.08e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 80
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:42:06Z [04:42:12] proc=ALIVE
+utc=04:42:12
+2026-11-05 04:42:05,863 train_utils.py: 269: Train Epoch: [4][460/694] | Batch Time: 0.82 (0.92) | Data Time: 0.03 (0.08) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 51m | Losses/train_all_loss: 3.35e+01 (1.09e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 59
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:43:12Z [04:43:13] proc=ALIVE
+utc=04:43:13
+2026-11-05 04:43:09,013 train_utils.py: 269: Train Epoch: [4][530/694] | Batch Time: 0.86 (0.92) | Data Time: 0.04 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 52m | Losses/train_all_loss: 3.85e+01 (1.07e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 43
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:44:13Z [04:44:16] proc=ALIVE
+utc=04:44:16
+2026-11-05 04:44:13,215 train_utils.py: 269: Train Epoch: [4][600/694] | Batch Time: 0.95 (0.92) | Data Time: 0.05 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 53m | Losses/train_all_loss: 4.41e+01 (1.09e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 100
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:45:16Z [04:45:17] proc=ALIVE
+utc=04:45:17
+2026-11-05 04:45:09,770 train_utils.py: 269: Train Epoch: [4][660/694] | Batch Time: 0.87 (0.92) | Data Time: 0.07 (0.08) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 54m | Losses/train_all_loss: 1.61e+02 (1.10e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 100
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:46:17Z [04:46:18] proc=ALIVE
+utc=04:46:18
+2026-11-05 04:46:15,878 train_utils.py: 269: Train Epoch: [5][ 20/694] | Batch Time: 0.84 (0.92) | Data Time: 0.04 (0.08) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 55m | Losses/train_all_loss: 4.07e+02 (1.34e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 40
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:47:18Z [04:47:21] proc=ALIVE
+utc=04:47:21
+2026-11-05 04:47:19,110 train_utils.py: 269: Train Epoch: [5][ 90/694] | Batch Time: 0.83 (0.91) | Data Time: 0.03 (0.06) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 56m | Losses/train_all_loss: 2.80e+01 (9.51e+01) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 39
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:48:21Z [04:48:28] proc=ALIVE
+utc=04:48:28
+2026-11-05 04:48:23,758 train_utils.py: 269: Train Epoch: [5][160/694] | Batch Time: 1.08 (0.91) | Data Time: 0.28 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 57m | Losses/train_all_loss: 6.60e+01 (9.30e+01) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 68
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:49:28Z [04:49:29] proc=ALIVE
+utc=04:49:29
+2026-11-05 04:49:26,980 train_utils.py: 269: Train Epoch: [5][230/694] | Batch Time: 0.89 (0.91) | Data Time: 0.04 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 58m | Losses/train_all_loss: 4.58e+01 (9.40e+01) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 0
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:50:30Z [04:50:30] proc=ALIVE
+utc=04:50:30
+2026-11-05 04:50:23,062 train_utils.py: 269: Train Epoch: [5][290/694] | Batch Time: 0.89 (0.92) | Data Time: 0.08 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 00h 59m | Losses/train_all_loss: 2.57e+02 (9.11e+01) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 13
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:51:30Z [04:51:33] proc=ALIVE
+utc=04:51:33
+2026-11-05 04:51:26,722 train_utils.py: 269: Train Epoch: [5][360/694] | Batch Time: 0.84 (0.91) | Data Time: 0.04 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 00m | Losses/train_all_loss: 2.13e+02 (1.01e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 6
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:52:33Z [04:52:34] proc=ALIVE
+utc=04:52:34
+2026-11-05 04:52:32,011 train_utils.py: 269: Train Epoch: [5][430/694] | Batch Time: 0.87 (0.92) | Data Time: 0.03 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 02m | Losses/train_all_loss: 1.77e+01 (1.02e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 14
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:53:34Z [04:53:40] proc=ALIVE
+utc=04:53:40
+2026-11-05 04:53:35,450 train_utils.py: 269: Train Epoch: [5][500/694] | Batch Time: 0.90 (0.92) | Data Time: 0.04 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 03m | Losses/train_all_loss: 1.60e+02 (1.02e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 30
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:54:40Z [04:54:41] proc=ALIVE
+utc=04:54:41
+2026-11-05 04:54:38,557 train_utils.py: 269: Train Epoch: [5][570/694] | Batch Time: 0.86 (0.91) | Data Time: 0.03 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 04m | Losses/train_all_loss: 1.35e+02 (1.04e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 47
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:55:41Z [04:55:42] proc=ALIVE
+utc=04:55:42
+2026-11-05 04:55:35,339 train_utils.py: 269: Train Epoch: [5][630/694] | Batch Time: 0.90 (0.92) | Data Time: 0.02 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 05m | Losses/train_all_loss: 3.32e+01 (1.05e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 24
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:56:42Z [04:56:45] proc=ALIVE
+utc=04:56:45
+2026-11-05 04:56:33,137 trainer.py: 899: Losses and meters: {'Losses/train_all_loss': 106.0274057415789, 'Losses/train_default_loss': 0, 'Losses/train_all_loss_bbox': 0.022705558369067694, 'Losses/train_all_loss_giou': 0.27528458968964364, 'Losses/train_all_loss_bbox_o2m': 0.14780901382363237, 'Losses/train_all_loss_giou_o2m': 1.7882179797812223, 'Losses/train_all_loss_ce': 0.09161358590134465, 'Losses/train_all_ce_f1': 0.6993689048439479, 'Losses/train_all_presence_loss': 0.022524782595353444, 'Losses/train_all_presence_dec_acc': 0.9875120083004322, 'Losses/train_all_loss_ce_o2m': 0.6129777855347166, 'Losses/train_all_ce_f1_o2m': 1.0250029847219113, 'Losses/train_all_presence_loss_o2m': 0.0, 'Losses/train_all_presence_dec_acc_o2m': 0.0, 'Losses/train_all_loss_bbox_aux_0': 0.025360925336467686, 'Losses/train_all_loss_giou_aux_0': 0.3622406243590869, 'Losses/train_all_loss_bbox_aux_0_o2m': 0.04947850210001687, 'Losses/train_all_loss_giou_aux_0_o2m': 0.6922985006134517, 'Losses/train_all_loss_ce_aux_0': 0.09749756457340455, 'Losses/train_all_ce_f1_aux_0': 0.43705736192195577, 'Losses/train_all_presence_loss_aux_0': 0.022136369973483436, 'Losses/train_all_presence_dec_acc_aux_0': 0.9875120083004322, 'Losses/train_all_loss_ce_aux_0_o2m': 0.19805625499352297, 'Losses/train_all_ce_f1_aux_0_o2m': 0.7280637837452573, 'Losses/train_all_presence_loss_aux_0_o2m': 0.0, 'Losses/train_all_presence_dec_acc_aux_0_o2m': 0.0, 'Losses/train_all_loss_bbox_aux_1': 0.022982846770397997, 'Losses/train_all_loss_giou_aux_1': 0.2860701598377324, 'Losses/train_all_loss_bbox_aux_1_o2m': 0.044875256560866314, 'Losses/train_all_loss_giou_aux_1_o2m': 0.5641523603489488, 'Losses/train_all_loss_ce_aux_1': 0.09668346321993972, 'Losses/train_all_ce_f1_aux_1': 0.6194510087156159, 'Losses/train_all_presence_loss_aux_1': 0.021572703546710644, 'Losses/train_all_presence_dec_acc_aux_1': 0.9870317008893841, 'Losses/train_all_loss_ce_aux_1_o2m': 0.1972019746154815, 'Losses/train_all_ce_f1_aux_1_o2m': 1.1547281414656887, 'Losses/train_all_presence_loss_aux_1_o2m': 0.0, 'Losses/train_all_presence_dec_acc_aux_1_o2m': 0.0, 'Losses/train_all_loss_bbox_aux_2': 0.0229097196254584, 'Losses/train_all_loss_giou_aux_2': 0.27996121009849334, 'Losses/train_all_loss_bbox_aux_2_o2m': 0.04424950989199432, 'Losses/train_all_loss_giou_aux_2_o2m': 0.5464033715491337, 'Losses/train_all_loss_ce_aux_2': 0.09297727954926865, 'Losses/train_all_ce_f1_aux_2': 0.5840127744446226, 'Losses/train_all_presence_loss_aux_2': 0.02226345078355163, 'Losses/train_all_presence_dec_acc_aux_2': 0.9865513935212786, 'Losses/train_all_loss_ce_aux_2_o2m': 0.19500806685657876, 'Losses/train_all_ce_f1_aux_2_o2m': 1.1396682577191581, 'Losses/train_all_presence_loss_aux_2_o2m': 0.0, 'Losses/train_all_presence_dec_acc_aux_2_o2m': 0.0, 'Losses/train_all_loss_bbox_aux_3': 0.023167218439286354, 'Losses/train_all_loss_giou_aux_3': 0.27969279485923754, 'Losses/train_all_loss_bbox_aux_3_o2m': 0.04452745882278947, 'Losses/train_all_loss_giou_aux_3_o2m': 0.5401892949550571, 'Losses/train_all_loss_ce_aux_3': 0.09206019777110817, 'Losses/train_all_ce_f1_aux_3': 0.5794231115655184, 'Losses/train_all_presence_loss_aux_3': 0.022075365763259826, 'Losses/train_all_presence_dec_acc_aux_3': 0.9870317008893841, 'Losses/train_all_loss_ce_aux_3_o2m': 0.19488948956601623, 'Losses/train_all_ce_f1_aux_3_o2m': 1.1174000329002522, 'Losses/train_all_presence_loss_aux_3_o2m': 0.0, 'Losses/train_all_presence_dec_acc_aux_3_o2m': 0.0, 'Losses/train_all_loss_bbox_aux_4': 0.0230551568361171, 'Losses/train_all_loss_giou_aux_4': 0.2774775581761808, 'Losses/train_all_loss_bbox_aux_4_o2m': 0.04472414886455457, 'Losses/train_all_loss_giou_aux_4_o2m': 0.5368220835108235, 'Losses/train_all_loss_ce_aux_4': 0.0916529089344601, 'Losses/train_all_ce_f1_aux_4': 0.6631724664603256, 'Losses/train_all_presence_loss_aux_4': 0.02192725529396422, 'Losses/train_all_presence_dec_acc_aux_4': 0.9865513935212786, 'Losses/train_all_loss_ce_aux_4_o2m': 0.19578672243115797, 'Losses/train_all_ce_f1_aux_4_o2m': 1.1562801783083152, 'Losses/train_all_presence_loss_aux_4_o2m': 0.0, 'Losses/train_all_presence_dec_acc_aux_4_o2m': 0.0, 'Losses/train_all_core_loss': 106.0274057415789, 'Trainer/where': 0.7498198847262247, 'Trainer/epoch': 5, 'Trainer/steps_train': 4164}
+0, 17942, 6
+checkpoint.pt checkpoint.pt.tmp 
+procid: 65936
+2026-11-05T04:57:45Z [04:57:45] proc=ALIVE
+utc=04:57:45
+2026-11-05 04:57:44,746 train_utils.py: 269: Train Epoch: [6][ 60/694] | Batch Time: 0.85 (0.91) | Data Time: 0.03 (0.06) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 07m | Losses/train_all_loss: 2.09e+01 (9.37e+01) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 18
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:58:45Z [04:58:46] proc=ALIVE
+utc=04:58:46
+2026-11-05 04:58:39,379 train_utils.py: 269: Train Epoch: [6][120/694] | Batch Time: 0.87 (0.91) | Data Time: 0.06 (0.06) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 08m | Losses/train_all_loss: 3.05e+01 (1.06e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 69
+checkpoint.pt 
+procid: 65936
+2026-11-05T04:59:46Z [04:59:48] proc=ALIVE
+utc=04:59:48
+2026-11-05 04:59:44,082 train_utils.py: 269: Train Epoch: [6][190/694] | Batch Time: 0.86 (0.92) | Data Time: 0.05 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 09m | Losses/train_all_loss: 1.18e+02 (1.06e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 13
+checkpoint.pt 
+procid: 65936
+2026-11-05T05:00:48Z [05:00:50] proc=ALIVE
+utc=05:00:50
+2026-11-05 05:00:42,764 train_utils.py: 269: Train Epoch: [6][250/694] | Batch Time: 0.89 (0.93) | Data Time: 0.03 (0.08) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 10m | Losses/train_all_loss: 4.27e+01 (1.00e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 99
+checkpoint.pt 
+procid: 65936
+2026-11-05T05:01:50Z [05:01:51] proc=ALIVE
+utc=05:01:51
+2026-11-05 05:01:47,648 train_utils.py: 269: Train Epoch: [6][320/694] | Batch Time: 0.88 (0.93) | Data Time: 0.05 (0.08) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 11m | Losses/train_all_loss: 3.21e+01 (1.01e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 24
+checkpoint.pt 
+procid: 65936
+2026-11-05T05:02:51Z [05:02:52] proc=ALIVE
+utc=05:02:52
+2026-11-05 05:02:50,787 train_utils.py: 269: Train Epoch: [6][390/694] | Batch Time: 0.85 (0.92) | Data Time: 0.04 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 12m | Losses/train_all_loss: 3.20e+02 (1.03e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 7
+checkpoint.pt 
+procid: 65936
+2026-11-05T05:03:52Z [05:03:53] proc=ALIVE
+utc=05:03:53
+2026-11-05 05:03:45,964 train_utils.py: 269: Train Epoch: [6][450/694] | Batch Time: 0.83 (0.92) | Data Time: 0.03 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 13m | Losses/train_all_loss: 1.44e+01 (1.07e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 20
+checkpoint.pt 
+procid: 65936
+2026-11-05T05:04:53Z [05:04:54] proc=ALIVE
+utc=05:04:54
+2026-11-05 05:04:49,128 train_utils.py: 269: Train Epoch: [6][520/694] | Batch Time: 0.87 (0.92) | Data Time: 0.02 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 14m | Losses/train_all_loss: 1.76e+02 (1.07e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 54
+checkpoint.pt 
+procid: 65936
+2026-11-05T05:05:54Z [05:05:55] proc=ALIVE
+utc=05:05:55
+2026-11-05 05:05:53,375 train_utils.py: 269: Train Epoch: [6][590/694] | Batch Time: 0.83 (0.92) | Data Time: 0.03 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 15m | Losses/train_all_loss: 2.69e+01 (1.06e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 48
+checkpoint.pt 
+procid: 65936
+2026-11-05T05:06:55Z [05:06:55] proc=ALIVE
+utc=05:06:55
+2026-11-05 05:06:49,551 train_utils.py: 269: Train Epoch: [6][650/694] | Batch Time: 0.88 (0.92) | Data Time: 0.06 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 16m | Losses/train_all_loss: 2.39e+02 (1.08e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 81
+checkpoint.pt 
+procid: 65936
+2026-11-05T05:07:55Z [05:07:56] proc=ALIVE
+utc=05:07:56
+2026-11-05 05:07:48,342 train_utils.py: 269: Train Epoch: [7][  0/694] | Batch Time: 1.25 (1.25) | Data Time: 0.36 (0.36) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 17m | Losses/train_all_loss: 8.41e+01 (8.41e+01) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 79
+checkpoint.pt 
+procid: 65936
+2026-11-05T05:08:56Z [05:08:57] proc=ALIVE
+utc=05:08:57
+2026-11-05 05:08:51,630 train_utils.py: 269: Train Epoch: [7][ 70/694] | Batch Time: 0.86 (0.91) | Data Time: 0.03 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 18m | Losses/train_all_loss: 5.89e+01 (1.10e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 24
+checkpoint.pt 
+procid: 65936
+2026-11-05T05:09:57Z [05:09:58] proc=ALIVE
+utc=05:09:58
+2026-11-05 05:09:56,432 train_utils.py: 269: Train Epoch: [7][140/694] | Batch Time: 0.85 (0.92) | Data Time: 0.04 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 19m | Losses/train_all_loss: 1.69e+02 (1.10e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 86
+checkpoint.pt 
+procid: 65936
+2026-11-05T05:10:58Z [05:10:59] proc=ALIVE
+utc=05:10:59
+2026-11-05 05:10:50,851 train_utils.py: 269: Train Epoch: [7][200/694] | Batch Time: 0.92 (0.91) | Data Time: 0.03 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 20m | Losses/train_all_loss: 4.90e+01 (1.14e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 63
+checkpoint.pt 
+procid: 65936
+2026-11-05T05:11:59Z [05:11:59] proc=ALIVE
+utc=05:11:59
+2026-11-05 05:11:54,526 train_utils.py: 269: Train Epoch: [7][270/694] | Batch Time: 0.87 (0.91) | Data Time: 0.03 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 21m | Losses/train_all_loss: 5.83e+01 (1.09e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 93
+checkpoint.pt 
+procid: 65936
+2026-11-05T05:12:59Z [05:13:00] proc=ALIVE
+utc=05:13:00
+2026-11-05 05:12:58,902 train_utils.py: 269: Train Epoch: [7][340/694] | Batch Time: 0.79 (0.91) | Data Time: 0.04 (0.07) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 22m | Losses/train_all_loss: 1.21e+02 (1.10e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 59
+checkpoint.pt 
+procid: 65936
+2026-11-05T05:14:00Z [05:14:01] proc=ALIVE
+utc=05:14:01
+2026-11-05 05:13:58,906 train_utils.py: 269: Train Epoch: [7][400/694] | Batch Time: 0.93 (0.93) | Data Time: 0.04 (0.08) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 23m | Losses/train_all_loss: 6.89e+01 (1.08e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 69
+checkpoint.pt 
+procid: 65936
+2026-11-05T05:15:01Z [05:15:02] proc=ALIVE
+utc=05:15:02
+2026-11-05 05:15:00,394 train_utils.py: 269: Train Epoch: [7][460/694] | Batch Time: 0.99 (0.94) | Data Time: 0.05 (0.08) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 24m | Losses/train_all_loss: 2.64e+01 (1.08e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 13
+checkpoint.pt 
+procid: 65936
+2026-11-05T05:16:02Z [05:16:02] proc=ALIVE
+utc=05:16:02
+2026-11-05 05:15:56,698 train_utils.py: 269: Train Epoch: [7][510/694] | Batch Time: 1.04 (0.96) | Data Time: 0.05 (0.08) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 25m | Losses/train_all_loss: 3.96e+01 (1.08e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 45
+checkpoint.pt 
+procid: 65936
+2026-11-05T05:17:02Z [05:17:03] proc=ALIVE
+utc=05:17:03
+2026-11-05 05:16:54,965 train_utils.py: 269: Train Epoch: [7][570/694] | Batch Time: 0.86 (0.96) | Data Time: 0.03 (0.08) | Mem (GB): 16.00 (16.00/16.00) | Time Elapsed: 00d 01h 26m | Losses/train_all_loss: 1.65e+01 (1.06e+02) | Losses/train_default_loss: 0.00e+00 (0.00e+00)
+0, 17942, 51
+checkpoint.pt 
+procid: 65936
