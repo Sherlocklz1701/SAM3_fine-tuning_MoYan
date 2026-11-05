@@ -1,0 +1,167 @@
+{
+ "pred_file": "/root/runs/sam3ft-muntrungca-eval/test/dumps/roboflow/mun-trung-ca/coco_predictions_bbox.json",
+ "gt_file": "/root/data/sam3_vl/mun-trung-ca/test/_annotations.coco.json",
+ "match_rule": "EVALUATION.md 3.1: same-image same-class one-to-one, IoU>=0.50, score desc, stable candidate-id tiebreak, score>=threshold (score==threshold counts)",
+ "matching_iou_threshold": 0.5,
+ "display_metrics": {
+  "1": {
+   "class_id": 1,
+   "class_name": "blackheads",
+   "thr_0.5": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 325,
+    "precision": null,
+    "recall": 0.0,
+    "per_image_fp_mean": 0.0,
+    "fp_images": 0,
+    "fp_image_ids": [],
+    "n_images": 99,
+    "pos_img_n": 17,
+    "neg_img_n_reference": 82,
+    "neg_img_fp_reference": 0,
+    "neg_img_fp_rate_reference": 0.0,
+    "note": "reference_annotation_metrics; empty/absent label != confirmed negative"
+   },
+   "scale_stratified": {
+    "small(<1024px²)": {
+     "n_gt": 308,
+     "matched": 44,
+     "unmatched": 264,
+     "recall_at_iou50": 0.14285714285714285
+    },
+    "medium(1024-9216px²)": {
+     "n_gt": 17,
+     "matched": 6,
+     "unmatched": 11,
+     "recall_at_iou50": 0.35294117647058826
+    }
+   }
+  },
+  "2": {
+   "class_id": 2,
+   "class_name": "pustules",
+   "thr_0.5": {
+    "tp": 1,
+    "fp": 3,
+    "fn": 273,
+    "precision": 0.25,
+    "recall": 0.0036496350364963502,
+    "per_image_fp_mean": 0.030303030303030304,
+    "fp_images": 2,
+    "fp_image_ids": [
+     58,
+     98
+    ],
+    "n_images": 99,
+    "pos_img_n": 67,
+    "neg_img_n_reference": 32,
+    "neg_img_fp_reference": 2,
+    "neg_img_fp_rate_reference": 0.0625,
+    "note": "reference_annotation_metrics; empty/absent label != confirmed negative"
+   },
+   "scale_stratified": {
+    "small(<1024px²)": {
+     "n_gt": 179,
+     "matched": 58,
+     "unmatched": 121,
+     "recall_at_iou50": 0.3240223463687151
+    },
+    "medium(1024-9216px²)": {
+     "n_gt": 75,
+     "matched": 59,
+     "unmatched": 16,
+     "recall_at_iou50": 0.7866666666666666
+    },
+    "large(>9216px²)": {
+     "n_gt": 20,
+     "matched": 20,
+     "unmatched": 0,
+     "recall_at_iou50": 1.0
+    }
+   }
+  },
+  "3": {
+   "class_id": 3,
+   "class_name": "whiteheads",
+   "thr_0.5": {
+    "tp": 0,
+    "fp": 17,
+    "fn": 233,
+    "precision": 0.0,
+    "recall": 0.0,
+    "per_image_fp_mean": 0.1717171717171717,
+    "fp_images": 5,
+    "fp_image_ids": [
+     16,
+     22,
+     32,
+     53,
+     54
+    ],
+    "n_images": 99,
+    "pos_img_n": 17,
+    "neg_img_n_reference": 82,
+    "neg_img_fp_reference": 5,
+    "neg_img_fp_rate_reference": 0.06097560975609756,
+    "note": "reference_annotation_metrics; empty/absent label != confirmed negative"
+   },
+   "scale_stratified": {
+    "small(<1024px²)": {
+     "n_gt": 185,
+     "matched": 164,
+     "unmatched": 21,
+     "recall_at_iou50": 0.8864864864864865
+    },
+    "large(>9216px²)": {
+     "n_gt": 5,
+     "matched": 4,
+     "unmatched": 1,
+     "recall_at_iou50": 0.8
+    },
+    "medium(1024-9216px²)": {
+     "n_gt": 43,
+     "matched": 20,
+     "unmatched": 23,
+     "recall_at_iou50": 0.46511627906976744
+    }
+   }
+  }
+ },
+ "coco_official_per_class": {
+  "1": {
+   "pycocotools_version": "pycocotools.cocoeval",
+   "AP": 0.0418,
+   "AP50": 0.0629,
+   "AP75": 0.0471,
+   "AR100": 0.0991,
+   "zero_denominator_reason": null
+  },
+  "2": {
+   "pycocotools_version": "pycocotools.cocoeval",
+   "AP": 0.0255,
+   "AP50": 0.0603,
+   "AP75": 0.0193,
+   "AR100": 0.2803,
+   "zero_denominator_reason": null
+  },
+  "3": {
+   "pycocotools_version": "pycocotools.cocoeval",
+   "AP": 0.0666,
+   "AP50": 0.1094,
+   "AP75": 0.081,
+   "AR100": 0.4627,
+   "zero_denominator_reason": null
+  },
+  "overall": {
+   "AP": 0.0446,
+   "AP50": 0.0775,
+   "AP75": 0.0492,
+   "AR100": 0.2807
+  }
+ },
+ "n_pred_images": 99,
+ "n_gt_images": 99,
+ "n_pred_boxes": 9900,
+ "n_gt_boxes": 832
+}

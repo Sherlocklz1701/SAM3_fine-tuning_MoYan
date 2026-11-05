@@ -20,7 +20,7 @@
 | target_domain_status | **insufficient_evidence** | 无高清全脸/天然阴性目标场景数据 |
 | report_status | **not_assessed** | 本轮的 reporting 层尚未独立测试（R01-R10 未执行） |
 | product_status | **not_ready** | 所有适用产品门槛未满足（阈值、阴性证据、场景证据缺失） |
-| comparison_to_baseline | **improved（valid）** | 见下；test 尚未公布，valid 为同口径提升 |
+| comparison_to_baseline | **mixed** | valid 全面提升；held-out test 上 overall 提升且 blackheads/pustules 良好，但 whiteheads 明确退化（见 §4 表） |
 
 ## 4. 指标（valid，官方 COCO bbox，reference_annotation 口径）
 | run | AP | AP50 | AP75 | AR@100 |
@@ -31,6 +31,17 @@
 thr0.5（reference）：blackheads P=.518 R=.880（TP73/FP68/FN10，每图FP .694，FP图 14/98）；pustules P=.441 R=.779；whiteheads P=.707 R=.903。
 阈值扫描（blackheads，ft）：thr.7 → P .681/R .747（每图FP .296）；thr.5 → P .518/R .880（每图FP .694）。
 样本量：valid 98 图；blackheads 正例图仅 13、83 框 → 图级不确定度大，不做强结论。
+
+## 4b. held-out test（99 图 / 832 框，冻结阈值 0.50，仅跑一次）
+官方 COCO bbox（base vs ft）：
+| 范围 | base AP / AP50 / AP75 / AR | ft AP / AP50 / AP75 / AR |
+|---|---|---|
+| overall | 0.045 / 0.078 / 0.049 / 0.281 | 0.273 / 0.554 / 0.228 / 0.470 |
+| blackheads | 0.042 / 0.063 / 0.026 / — | **0.368 / 0.763**（thr0.5 P.764 R.757，FP 图 14/99，阴性候选图FP率ref 0.000） |
+| pustules | 0.026 / 0.060 / 0.021 / — | 0.333 / 0.661（thr0.5 P.458 R.745） |
+| whiteheads | 0.067 / 0.109 / 0.073 / — | **0.119 / 0.240（thr0.5 P.304 R.236）——明显退化** |
+
+外推观察：blackheads 外推良好且略升（AP50 .657→.763）；pustules 基本持平（.655→.661）；**whiteheads 明显退化（AP50 .859→.240，thr0.5 R .903→.236）**，valid 高分不具代表性，疑似类别负迁移/域外分布 → 列入决策项。base 在 test 上各类别阈值下均无可可用候选。
 
 ## 5. 已知限制 / 证据缺口
 - 无确认阴性图：所有"阴性候选图"只是无标签图，FP 率仅 reference 口径，不能作产品阴性证据（用户最关心的"正常皮肤误报"未能量化）。

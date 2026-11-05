@@ -107,3 +107,11 @@
 - 边界：mask=insufficient_evidence；target_domain=insufficient_evidence；product=not_ready；detection 只给基线/候选事实不 pass；valid blackheads 仅 13 正例图/83 框（图级不确定度大）。
 - **Lead 裁决**：冻结候选最终评估协议（显示阈值 0.50 + §3.1 匹配 + base/ft 权重版本）→ 对 held-out test(99张) 一次性跑 base+ft 最终评估（无阈值扫描、不反向调参）；并入对比表后 task-2 complete；decision.md 据此完善。
 - 待用户决策项：产品级门槛（误报容忍/最低召回/阴性证据）仍为"待确定"——需要用户确认或提供确认阴性/目标场景数据，Lead 已把该决策问题抛给用户。
+
+## Lead 最终记录（2026-11-05 14:16 CST）——held-out test 完成，全部收尾
+- evaluator 完成冻结协议下的最终 test（99 图/832 框，thr0.5，仅一次）：overall base→ft AP .045→.273 / AP50 .078→.554 / AR .281→.470。
+- 逐类：blackheads AP50 .063→**.763**（thr0.5 P.764 R.757，外推良好）；pustules .060→.661（持平）；**whiteheads .109→.240（明显退化，thr0.5 R .903→.236）**，valid 高分不具代表性 → 负迁移/域外分布，列入决策项。
+- base 在 test 全类别全阈值无可可用候选；detector. 前缀修复后与训练侧逐项一致。
+- 最终状态：execution=succeeded；detection=baseline_only；mask/target_domain=insufficient_evidence；product=not_ready；**comparison_to_baseline=mixed**（黑头/脓包提升、白头退化）。
+- 任务板 task-1/task-2 均 completed。decision.md 已含 valid+test 全表与下一步选项。
+- 产品级门槛（阈值/误报容忍/确认阴性/目标场景）仍待用户；已按用户选择"先出完整取证报告、产品判定暂缓"。

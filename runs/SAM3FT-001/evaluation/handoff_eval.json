@@ -3,10 +3,10 @@
   "experiment_id": "SKIN-E001",
   "task_id": "SAM3FT-001-E-EVAL",
   "role": "evaluator",
-  "idempotency_key": "SAM3FT-001-E-EVAL-valid-2026-11-05",
-  "objective": "独立数据核查（D01-D06）+ 构建官方评估配置 + base/微调在 valid 上的独立评估；test 保持 held-out",
+  "idempotency_key": "SAM3FT-001-E-EVAL-final-test-2026-11-05",
+  "objective": "独立数据核查（D01-D06）+ 构建官方评估配置 + base/微调在 valid 上的独立评估 + 按 Lead 冻结阈值的 held-out test 最终裁决",
   "status": "completed",
-  "summary": "数据核查 0 结构问题/0 哈希失配/0 跨划分重复；valid 上微调显著优于 base（AP 0.355 vs 0.109，AP50 0.724 vs 0.222），与训练侧自 val 交叉吻合；发现并修复了微调权重加载前缀缺陷（详见 ckpt_load_fix.md）。test 未使用（held-out，待 Lead 冻结后用于最终裁决）。",
+  "summary": "数据核查 0 结构问题/0 哈希失配/0 跨划分重复；valid 上微调显著优于 base（AP 0.355 vs 0.109，AP50 0.724 vs 0.222），与训练侧自 val 交叉吻合；held-out test(99张,阈值冻结0.5,仅跑一次) 上 base/微调各一次：ft 总体 AP0.273/AP50 0.554，blackheads 外推良好且略升（AP50 0.763），pustules 持平（0.661），whiteheads 明显退化（AP50 0.859→0.240）。发现并修复了微调权重加载前缀缺陷（详见 ckpt_load_fix.md）。状态边界：mask/target_domain=insufficient_evidence，product=not_ready，detection 只报基线/候选事实不转 passed。",
   "loaded_documents": [
     {"path": "AGENTS.md", "version": "0.1.0", "sha256": "see OPERATION_LOG"},
     {"path": "roles/evaluator.md", "version": "0.1.0", "sha256": "see OPERATION_LOG"},
@@ -55,19 +55,21 @@
      "reason": "见 comparison_report.md"},
     {"id": "EVAL_FT_VALID", "status": "passed", "evidence": "微调 valid：AP0.3551/AP50 0.7235/AP75 0.3384/AR 0.5780；与训练侧自 val 一致",
      "reason": "含权重加载修复，见 ckpt_load_fix.md"},
-    {"id": "EVAL_TEST", "status": "not_run", "evidence": "仅最终裁决使用（held-out）",
-     "reason": "等待 Lead 冻结 test 使用"},
+    {"id": "EVAL_TEST", "status": "passed", "evidence": "held-out test(99张/832框,仅跑一次,阈值0.5)：base AP0.0446/AP50 0.0775；ft AP0.2733/AP50 0.5545；blackheads 外推良好(ft AP50 0.763),pustules 持平(0.661),whiteheads 明显退化(0.859→0.240)",
+     "reason": "见 comparison_report.md §2-3 与 evaluation_summary.md §6"},
     {"id": "MASK_QUALITY", "status": "not_applicable", "evidence": "无像素真值，未做掩码评估",
      "reason": "mask_quality_status=insufficient_evidence"}
   ],
   "issues": [
     {"code": "CKPT_PREFIX_LOAD", "impact": "初版 ft 评估使用了随机初始化权重（退化 AP0.051）",
      "next_action": "已用派生副本重跑并重算；记录于 ckpt_load_fix.md，建议 trainer 侧后续产物注明键名前缀约定"},
-    {"code": "BASE_CALIBRATION", "impact": "base score 普遍过低（中位 0.016），展示阈值下不可用",
+    {"code": "BASE_CALIBRATION", "impact": "base score 普遍过低（valid 中位 0.016），展示阈值下不可用",
      "next_action": "记录：微调解决；阈值选择留待主 Agent 冻结"},
-    {"code": "SMALL_BLACKHEADS_SAMPLE", "impact": "valid blackheads 仅 13 正例图/83 框，指标图级不确定度大",
-     "next_action": "报告已注明；如需更稳结论用更大验证集或抽样人工复核"}
+    {"code": "WHITEHEADS_DRIFT", "impact": "ft whiteheads 在 held-out test 明显退化（AP50 0.859→0.240；thr0.5 R 0.903→0.236），valid 表现不具代表性",
+     "next_action": "需更多样本/人工复核确认是否类别负迁移或域外分布；列入主 Agent 后续决策"},
+    {"code": "SMALL_BLACKHEADS_SAMPLE", "impact": "valid blackheads 仅 13 正例图/83 框，指标图级不确定度大；test 17 图/325 框更稳",
+     "next_action": "报告已注明；最终裁决以 test 为准"}
   ],
-  "actual_usage": {"wall_time_minutes": null, "gpu_hours": "~0.2 GPU0（评估推理）；未碰 GPU1"},
+  "actual_usage": {"wall_time_minutes": null, "gpu_hours": "~0.4 GPU0（valid 两段 + test 两段推理）；未碰 GPU1"},
   "next_handoff": "lead"
 }
