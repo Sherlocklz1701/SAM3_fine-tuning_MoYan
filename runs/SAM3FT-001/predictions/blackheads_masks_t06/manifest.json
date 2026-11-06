@@ -1,0 +1,48 @@
+{
+  "a0fcc782c97afaa2ad40530d6d19637c_58.jpg": {
+    "gt_blackheads": 34,
+    "size": [
+      640,
+      640
+    ],
+    "detected_instances": 0,
+    "scores": []
+  },
+  "fcb70d0814dbae62d2599d4725dd8187_99.jpg": {
+    "gt_blackheads": 13,
+    "size": [
+      640,
+      640
+    ],
+    "detected_instances": 14,
+    "scores": [
+      0.7109,
+      0.6562,
+      0.6797,
+      0.6875,
+      0.6367,
+      0.7227,
+      0.6367,
+      0.6445,
+      0.6562,
+      0.7148,
+      0.7539,
+      0.7031,
+      0.6055,
+      0.6953
+    ]
+  },
+  "e6cce32c252fcfb48e74b1c3a7059362_90.jpg": {
+    "gt_blackheads": 3,
+    "size": [
+      640,
+      640
+    ],
+    "detected_instances": 3,
+    "scores": [
+      0.8125,
+      0.8008,
+      0.7891
+    ]
+  }
+}
