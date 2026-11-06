@@ -115,3 +115,11 @@
 - 最终状态：execution=succeeded；detection=baseline_only；mask/target_domain=insufficient_evidence；product=not_ready；**comparison_to_baseline=mixed**（黑头/脓包提升、白头退化）。
 - 任务板 task-1/task-2 均 completed。decision.md 已含 valid+test 全表与下一步选项。
 - 产品级门槛（阈值/误报容忍/确认阴性/目标场景）仍待用户；已按用户选择"先出完整取证报告、产品判定暂缓"。
+
+## Round-2 启动（2026-11-06 10:00 CST，Lead）
+- 用户上传 11 张【确认无黑头】人脸照到 /root/normal（只读源；8×640x640，604=236x236，606=236x314）。
+- 用户指令：8/2/1 并入 train/valid/test；处理黑头过检(正常皮肤误标为黑头)与 whiteheads 退化；处理好后问是否开第二轮训练。
+- Lead 确定性划分（seed=123）：train=594,604,608,721,780,804,809,810；valid=545,606；test=418。
+- 已确认 loader（COCO_FROM_JSON include_negatives=True）对 0 标注图生成全类别空目标负样本查询 → 加入负样本有效。
+- 任务：task-3(trainer)=数据并入+loader 校验；task-4(evaluator)=复审计(等 task-3)+黑头 FP 排查+whiteheads 排查。均禁 GPU，第二轮训练未启动。
+- 边界：11 张 = 首批【确认阴性】；与 reference 阴性分开计量（evaluator）。第二轮训练待用户确认。
