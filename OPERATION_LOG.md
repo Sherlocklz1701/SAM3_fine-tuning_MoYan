@@ -141,3 +141,31 @@
   - 确认阴性推理按批准方案 (a) 在 GPU0 隔离目录跑（配置哈希 a6f4e00e…852e，ft 权重，未动冻结 eval/test_ft 日志）。
 - decision.md 增 §9；product 仍 not_ready；comparison=mixed。
 - 待用户拍板：是否开第二轮训练（及是否先人工复核 img3/66/87/48 GT）。
+
+## Round-2 训练启动（2026-11-06 11:15 CST，trainer task-5）
+- 用户拍板：全类训练 + 抗类混淆改进；运行/展示阈值=0.6。
+- **抗类混淆方案确定**：调查 IABCEMdetr/loss_fns.py 无 per-class 权重（仅全局 weight_dict/pos_weight）→ 走 Lead 指定数据侧过采样（最小、受支持）。train 白色头密集图 top1/4=27 张（wh≥19，108 张 wh>0 中前 27）复制为新条目：新 id 703-729，新文件名 whiteheads_oversample_<srcid>.jpg，**图片文件与其全部 annotations 一并复制**（新 image_id+新 ann id，确保复制条目仍为 whiteheads 正例而非负样本），共 +948 ann。
+- 过采样后 train：702 图(694 原+8 阴性) +27 过采样 = **729** 图，anns 5821+948=6769。train coco sha256 ad6bacc1…→c30bd6bb…；manifest 7efe1ce0→6c4e15bb…。27 张新文件 sha256 见 runs/SAM3FT-001/train_round2/oversample_summary.json。
+- **round2 配置**：configs/mun_trung_ca_round2.yaml（sha256 923e18bf…c42c7）＝round1 复制 + experiment_log_dir=/root/runs/sam3ft-muntrungca_round2（新目录=干净 AB）+ target_epoch_size=729 + 头注释记录阈值0.6(产品侧) 与过采样。target_epoch_size 为装饰性字段（代码内零消费，实际步数=len(dataset)=729，已 grep 全包验证）。
+- **loader 冒烟 PASS**（verify_round2_train_loader.py）：729 图=694+8+27；8 张阴性均 3 query 且 0 目标；27 张过采样均 whiteheads 正例(19-77 框)；Sam3ImageDataset len=729。
+- 训练已启动：PID 81109，nohup→/root/sam3work/ft_round2.log，GPU0 单卡（17942MiB 正常），GPU1 未动（他人占）。round-1 的 fused.py 补丁仍在（勿回退）。monitor job：bash-d45dd3c98e254a07。
+- 预计 8 epoch×729 步 ≈ 96-110 min（~0.9s/步）。结束会自动 run_val(valid 现 100 图，含 2 确认阴性)。
+
+## trainer round2 训练完成（2026-11-06 13:40 CST，task-5）
+- **训练执行成功**：GPU0 单卡（他人 GPU1 未动），PID 81109，03:13→04:47 UTC 墙钟 ~89min。从 base /root/models/sam3/sam3.pt 干净初始化（无 resume），8 epoch×729 步=5832 步，无 OOM/NaN。
+- **每 epoch avg loss 单调降**：143.13→125.07→119.99→117.80→116.18→115.83→112.56→112.30。Trainer/where 0.1248→0.9998。
+- **自动 run_val(valid 100 图含 2 确认阴性)**：AP=0.337 / AP50=0.670 / AP75=0.298 / AR@100=0.559（steps_val=200=100×2 chunk）。与 round1 run_val(98 图)口径不同，仅健康自检，不判效果。
+- **固化+哈希**（runs/SAM3FT-001/train_round2/）：
+  - final/sam3ft_muntrungca_round2_epoch8.pt sha256 `8a118f53…6c7f`（epoch=8, steps.train=5832）
+  - model_only.pth（无前缀）`56d7d3a9…08f0`；**detector. 前缀副本** `002b2713…a1c4`（1106/1106，评估用）
+  - configs/mun_trung_ca_round2.yaml `923e18bf…`；spec/config(_resolved)_round2.yaml、train/val/best_stats 已拉本地；logs_round2.txt `76340a3b…`；finalize_summary.json `e06a1bab…`
+- handoff.md + hash_manifest.md 已交 Lead，已通知 evaluator 可用 GPU0 评估（task-6，加载 detector. 前缀副本、valid/test 现 100 图、阈值 0.6）。
+- 诚实缺口：run_val 非独立评估；过采样=同图 x2（提高类别曝光，非新增视觉多样性），对类混淆缓解证据待 evaluator 验证；确认阴性语义=无黑头。全程未改评估配置/原始数据/原始标注。
+
+## Round-2 训练+评估完成（2026-11-06 13:00–14:00 CST）
+- trainer task-5：从 base 干净重训 8ep×729 步（~89min，GPU0），train=694原+8确认阴性+27 whiteheads过采样=729图(+948框)，loss 143→112；checkpoint/model-only(plain+detector前缀) 哈希齐（runs/SAM3FT-001/train_round2）。
+- evaluator task-6（thr0.6，valid100/test100）：
+  - blackheads 保持（test R .511→.597）；pustules 被牺牲（valid R .586→.428、test R .672→.504）；whiteheads 类混淆未缓解（test R .219、P .381，img66 仍 50 脓疱框打白头 GT、img3 零检出）。
+  - confirmed-negative 3 张三类别 FP 全 0/run（base+r2ft）；official test AP50 .554→.520。
+  - 结论：comparison=mixed；数据侧过采样不能解决类别可分/混淆；whiteheads 定性仍差 R3 人工复核(img3/66/87/48)。
+- decision.md §10 已记。待用户定下一轮：R3 人工复核 / 三损侧重加权 / 仅黑头单类 / 停在此(blackheads thr0.6 可用: 确认阴性FP=0, test P.85 R.60)。

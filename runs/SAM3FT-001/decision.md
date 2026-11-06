@@ -81,3 +81,22 @@ thr0.5（reference）：blackheads P=.518 R=.880（TP73/FP68/FN10，每图FP .69
 execution=succeeded（round-1）；detection=baseline_only；mask/target_domain=insufficient_evidence；product=not_ready；comparison_to_baseline=mixed（whiteheads 退化已归因、未修复）。
 ### 9.5 待办
 - **是否开第二轮训练由用户定**（本文件为其提供依据）。二轮建议内容（若开）：train 702（含 8 确认阴性）+ 类别重加权/焦点损失（对 H1 类混淆）+ 可选仅黑头单类；同时请求用户/人工复核 img3/66/87/48 GT（R3）。二轮需重新冻结评估协议与阈值（test 现含 1 张确认阴性）。
+
+## 10. 第二轮训练结果（2026-11-06，用户拍板开训，阈值 0.6）
+### 10.1 执行
+- 从官方 base 干净重训 8 epoch × 729 步（~89min，GPU0，seed123 同 round-1 调度）；train=694 原 +8 确认阴性 +27 whiteheads 过采样 =729 图（+948 框）；loss 143→112 单调降；checkpoint/hash 齐（train_round2/）。
+- 抗类混淆杠杆 = 数据侧 whiteheads 密集图过采样 x2（调查确认 IABCEMdetr 无 per-class 权重）。
+### 10.2 结果（evaluator task-6，thr0.6 冻结协议，valid 100 / test 100）
+| 类 | round1-ft → round2-ft（test, thr0.6） |
+|---|---|
+| blackheads | **保持**：R 0.511→0.597（P 0.878→0.847）；valid 持平 |
+| pustules | **被牺牲**：valid R 0.586→0.428、test R 0.672→0.504 |
+| whiteheads | **类混淆未缓解**：test R 0.232→0.219、P 0.535→0.381（FP 47→83）；img66 仍 50 个脓疱框打在白头 GT 上、img3 转零检出 |
+| confirmed-negative（3 张） | 三类别 FP 全部 0/run（base 与 round2-ft 均 0；结合此前 11 张隔离推理 blackheads 0/11） |
+| official AP50 | valid 0.670 持平；test 0.554→0.520（略降） |
+- 判定：comparison=mixed；detection=baseline_only；product=not_ready；mask/target_domain=insufficient_evidence。
+### 10.3 教训与结论
+- **数据侧过采样（同图复制）不能解决类别可分/混淆**——whiteheads 未恢复。
+- 确认阴性（无黑头干净图）不虚报：base/r1ft/r2ft 三轮一致 0 FP → "干净图凭空标黑头"排除。
+- whiteheads 定性仍差 R3：img3/66 的 GT 是"白头"还是"脓疱"需人工复核（图在 round2_results/round2_visuals/）。
+- 下一轮可选： (a) R3 人工复核后定方向（推荐先做，5 分钟）；(b) 第三轮损失侧重加权/焦点（需小改训练器，~90min GPU）；(c) 仅 blackheads 单类重训；(d) 停在此：blackheads 在 thr0.6 可操作性最强（确认阴性 FP=0、test P.85/R.60），whiteheads 记待办。

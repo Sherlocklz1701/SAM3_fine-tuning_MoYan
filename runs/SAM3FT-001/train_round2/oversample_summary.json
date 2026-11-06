@@ -1,0 +1,207 @@
+{
+ "before": {
+  "coco": "ad6bacc12c4de8dfd47436eb59326ef7602889ada986d0ea9c8c1fab3f4484fe",
+  "manifest": "7efe1ce004d04a865d97809460b2c6b4a291069801e121010f13592be128c415",
+  "selected_src_ids": [
+   257,
+   439,
+   472,
+   608,
+   672,
+   273,
+   80,
+   93,
+   202,
+   384,
+   515,
+   45,
+   86,
+   455,
+   371,
+   573,
+   566,
+   499,
+   463,
+   58,
+   673,
+   72,
+   220,
+   401,
+   324,
+   327,
+   670
+  ]
+ },
+ "after": {
+  "coco": "c30bd6bbeb81d5a0d67a7c90bffc8221a13d7d88c94342a4476093505e48210f",
+  "manifest": "6c4e15bb6cb7fdd9e68d4ba4b7b62ed62a8176f8459e82258c368c72cc723a2a",
+  "new_image_ids": [
+   703,
+   704,
+   705,
+   706,
+   707,
+   708,
+   709,
+   710,
+   711,
+   712,
+   713,
+   714,
+   715,
+   716,
+   717,
+   718,
+   719,
+   720,
+   721,
+   722,
+   723,
+   724,
+   725,
+   726,
+   727,
+   728,
+   729
+  ],
+  "file_hashes": {
+   "whiteheads_oversample_257.jpg": "19966aac8119b53ceef3ba009dcd6d179c88285157ea8fe6fd651a104e13eda9",
+   "whiteheads_oversample_439.jpg": "46f335f8b8fd70e70ccb50eaad24ac1eccc3682a7e2c7b9c8494fb4991bc66fe",
+   "whiteheads_oversample_472.jpg": "d80edfe7313d67867c762341418c162ec6c64c9693ffd3709a0343ec939f607e",
+   "whiteheads_oversample_608.jpg": "760aec91a147d80842a01189992b4b6da733115d5564e2fc3dc27f510a7a97c4",
+   "whiteheads_oversample_672.jpg": "b3b568da8432c0a00007ce4861ca1b66a8bb10569f7e8aac0e7d99cbca81f44c",
+   "whiteheads_oversample_273.jpg": "f9b03cfa692ace2c2f3564b3b0f465be1bb5c3d8966855cc1523f078de11f67f",
+   "whiteheads_oversample_80.jpg": "1233549388692e9701f89b183de292b1ea769f7befcb9eb704a6bcc60781131c",
+   "whiteheads_oversample_93.jpg": "1fe39132d22273a7b970ec609e383ab949e99958b9479ba72fdcb49d07ec03a2",
+   "whiteheads_oversample_202.jpg": "cba7c07bc7e9d3a9442d03658fa891f60653d900dfc51472488e14b21c532912",
+   "whiteheads_oversample_384.jpg": "b704b432eed1a1a073fcdf933372a0a28b7b260576e40428fe2f533b64704d3f",
+   "whiteheads_oversample_515.jpg": "e076d664d54d6fc2ebe77e702546747305fd88eb3c6f7f50fedc54f0124f67c7",
+   "whiteheads_oversample_45.jpg": "f3c62640fa0473b39c211c01102f3b9aec0609083870251182fc5b2160765376",
+   "whiteheads_oversample_86.jpg": "02ef0782c70990f955f17fe37a9de99e2d7890c16c5ae1817134b92398a9a6c8",
+   "whiteheads_oversample_455.jpg": "bdd9f9c05166ece7d45468b2ba28693cdf34679e9f8308948365b068e902ea90",
+   "whiteheads_oversample_371.jpg": "5cafccb7e9ac57a1fd3421c711cfe9baedf8fc3de5c78d749f5b5ff488203b1e",
+   "whiteheads_oversample_573.jpg": "7db07df5d5a186bf558ce920c118e8d5f16f66a0cececcbea094b01217194bf4",
+   "whiteheads_oversample_566.jpg": "739e6211b6908379c0ad5e49f10a2439a3474506ee50f193c9b930be7a82b03f",
+   "whiteheads_oversample_499.jpg": "5aa6a73c3c38fad992ebbe32407d2bce4a2512a4d656a06d164c2e57000c6a42",
+   "whiteheads_oversample_463.jpg": "c3f7d46c4d63aff4131cbdf857e1316c083f7d335dbef0d3044cf79eeaad5774",
+   "whiteheads_oversample_58.jpg": "78549b99bb67a836580329168145af377c7e5aa3e7e9238c6887f50ccbc86283",
+   "whiteheads_oversample_673.jpg": "ac04c4507f40ebd3dc46d3f3a6e65e6fd88f2e8e28c24f9fcc7a7e41c2b26469",
+   "whiteheads_oversample_72.jpg": "c8918b9fd997d242969d423579da3e657c97a46431f872008277a13bae66850b",
+   "whiteheads_oversample_220.jpg": "dee83a010ac31b1705a2e82d497eca21ce99448a5b00cea2d5f1e0018e76bc40",
+   "whiteheads_oversample_401.jpg": "4e2ff2d0e0388845af8752968a6e0b11f15b2f628400383e43fc772b92757b03",
+   "whiteheads_oversample_324.jpg": "3131e3043f9e8b90744c8d92b423dcaa3a36568f2522e5f687f968d4adbe2e62",
+   "whiteheads_oversample_327.jpg": "5d09218edba9d9f575776fdb6979fd84c583889d59e22714c8db73bfd43ad4a0",
+   "whiteheads_oversample_670.jpg": "3819c58fce2d6117f4400b75970382165272a1b225c668cee49e0bd126762abd"
+  }
+ },
+ "top27_src": [
+  {
+   "id": 257,
+   "wh": 77
+  },
+  {
+   "id": 439,
+   "wh": 77
+  },
+  {
+   "id": 472,
+   "wh": 77
+  },
+  {
+   "id": 608,
+   "wh": 61
+  },
+  {
+   "id": 672,
+   "wh": 44
+  },
+  {
+   "id": 273,
+   "wh": 40
+  },
+  {
+   "id": 80,
+   "wh": 39
+  },
+  {
+   "id": 93,
+   "wh": 39
+  },
+  {
+   "id": 202,
+   "wh": 39
+  },
+  {
+   "id": 384,
+   "wh": 39
+  },
+  {
+   "id": 515,
+   "wh": 37
+  },
+  {
+   "id": 45,
+   "wh": 31
+  },
+  {
+   "id": 86,
+   "wh": 31
+  },
+  {
+   "id": 455,
+   "wh": 30
+  },
+  {
+   "id": 371,
+   "wh": 28
+  },
+  {
+   "id": 573,
+   "wh": 27
+  },
+  {
+   "id": 566,
+   "wh": 25
+  },
+  {
+   "id": 499,
+   "wh": 24
+  },
+  {
+   "id": 463,
+   "wh": 23
+  },
+  {
+   "id": 58,
+   "wh": 22
+  },
+  {
+   "id": 673,
+   "wh": 21
+  },
+  {
+   "id": 72,
+   "wh": 20
+  },
+  {
+   "id": 220,
+   "wh": 20
+  },
+  {
+   "id": 401,
+   "wh": 20
+  },
+  {
+   "id": 324,
+   "wh": 19
+  },
+  {
+   "id": 327,
+   "wh": 19
+  },
+  {
+   "id": 670,
+   "wh": 19
+  }
+ ]
+}

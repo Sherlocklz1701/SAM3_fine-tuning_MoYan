@@ -94,4 +94,37 @@ detection 只报基线/候选事实，不自行转 passed。
 - mask_quality_status：无像素真值 → `insufficient_evidence`。
 - target_domain_status：本数据为局部放大，非高清全脸 → `insufficient_evidence`。
 - product_status：门槛未冻结 → `not_ready`。
+
+## 8. 【冻结】round-2 评估协议（阈值 0.6 + 确认阴性口径）
+
+追加时间：2026-11-06（Lead 依据用户拍板冻结；行文由 evaluator 记录，对应 task-6）。
+用户决定：开第二轮全类训练；**运行/展示阈值 = 0.60**（替代 round-1 的 0.50）。
+
+数据更新（task-3 并入 + task-4 复审计通过）：
+- valid 现 100 图，其中 **normal_545 / normal_606 两张确认阴性（无黑头）** → 确认阴性
+  FP 可在 valid 计量（n=2，注明样本小）；
+- test 现 100 图，其中 **normal_418 一张确认阴性**；
+- COCO json 哈希（并入后）：valid `23f9524d…17db`、test `ede4aa66…bcdab`、train
+  `ad6bacc1…484fe`；11 张 normal 图 sha256 见 data-v2/split_manifest_round2.json（已复核）。
+
+| 冻结项 | 值 |
+|---|---|
+| 匹配 | EVALUATION.md §3.1（同图同类一对一、IoU≥0.50、分数降序、score>=threshold） |
+| 显示/运行阈值 | **0.60**（用户指定；冻结于看 round-2 结果之前。round-1 的 0.5 与 0.7 仅作历史/区间参考，本轮主口径为 0.6） |
+| 模型 A | base = 官方 `/root/models/sam3/sam3.pt`（sha256 `9999e234…cf8c9e`） |
+| 模型 B | round2-ft = `/root/runs/sam3ft-muntrungca_round2/final/sam3ft_muntrungca_round2_model_only_detector_prefix.pth`（detector. 前缀副本，sha256 `002b2713…1a1c4`，1106/1106 前缀化，官方 loader 直接加载）；同权重复制加载不改评分。无前缀版 `56d7d3a9…08f0`（仅存档）。训练变更：8 确认阴性负样本 + 27 张 whiteheads 密集图过采样副本(id703–729, train 专用) |
+| 配置 | `mun_trung_ca_eval_val_round2_base.yaml`（valid/base）、`mun_trung_ca_eval_val_round2_ft.yaml`（valid/r2ft）、`mun_trung_ca_eval_test_round2_ft.yaml`（test/r2ft，final）、`mun_trung_ca_eval_test_round2_base.yaml`（test/base 参考）；全部 mode=val，data 指更新后 valid/test，hydra 解析通过（4/4） |
+| 配置哈希 | valid_base `5b44877d…6bc53`；valid_ft `ecccfc05…9682`（权重已填真实路径）；test_ft `439c9de2…a389`（权重已填）；test_base `38539315…b16bac` |
+| 训练后评估 | valid(100)：官方 COCO bbox + thr0.6 P/R/每图FP + confirmed-negative(2) FP + reference 口径逐类；再对 test(100) 跑一次 final（thr0.6，含 1 确认阴性） |
+| 重点观测 | whiteheads 类混淆(MODE A img3/66 型)是否缓解、blackheads 是否保持不退化、pustules 是否被牺牲；valid→round-1 test 的 whiteheads 外推再评估 |
+| test 使用 | 只跑一次、不反向调参、不做阈值扫描 |
+| GPU | 仅 GPU0（先用 nvidia-smi 确认空闲），GPU1 禁用 |
+
+状态边界（round-2 同样适用）：mask=insufficient_evidence、target_domain=insufficient_evidence、
+product=not_ready；detection 只报基线/候选事实，不自行转 passed；不宣布产品通过。
+
+模型 B 权重补录（trainer 通知后填写）：
+- round2-ft model-only detectorized：`/root/runs/sam3ft-muntrungca_round2/final/sam3ft_muntrungca_round2_model_only_detector_prefix.pth`
+  sha256 `002b2713671c8863be317bf5c21d546edc3b84739c02ecb1649cfe54db39a1c4`（已核 2026-11-06）
+- 完整 checkpoint `sam3ft_muntrungca_round2_epoch8.pt` sha256 `8a118f53…6c7f`（epoch8, steps.train=5832）
 - comparison_to_baseline：按实测差值写（improved / regressed / mixed / inconclusive）。
