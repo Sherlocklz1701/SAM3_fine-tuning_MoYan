@@ -1,0 +1,102 @@
+{
+ "new_image_ids": {
+  "594": 695,
+  "604": 696,
+  "608": 697,
+  "721": 698,
+  "780": 699,
+  "804": 700,
+  "809": 701,
+  "810": 702,
+  "545": 99,
+  "606": 100,
+  "418": 100
+ },
+ "per_split_added": {
+  "train": [
+   {
+    "id": 695,
+    "file_name": "normal_594.jpg",
+    "width": 640,
+    "height": 640
+   },
+   {
+    "id": 696,
+    "file_name": "normal_604.jpg",
+    "width": 236,
+    "height": 236
+   },
+   {
+    "id": 697,
+    "file_name": "normal_608.jpg",
+    "width": 640,
+    "height": 640
+   },
+   {
+    "id": 698,
+    "file_name": "normal_721.jpg",
+    "width": 640,
+    "height": 640
+   },
+   {
+    "id": 699,
+    "file_name": "normal_780.jpg",
+    "width": 640,
+    "height": 640
+   },
+   {
+    "id": 700,
+    "file_name": "normal_804.jpg",
+    "width": 640,
+    "height": 640
+   },
+   {
+    "id": 701,
+    "file_name": "normal_809.jpg",
+    "width": 640,
+    "height": 640
+   },
+   {
+    "id": 702,
+    "file_name": "normal_810.jpg",
+    "width": 640,
+    "height": 640
+   }
+  ],
+  "valid": [
+   {
+    "id": 99,
+    "file_name": "normal_545.jpg",
+    "width": 640,
+    "height": 640
+   },
+   {
+    "id": 100,
+    "file_name": "normal_606.jpg",
+    "width": 236,
+    "height": 314
+   }
+  ],
+  "test": [
+   {
+    "id": 100,
+    "file_name": "normal_418.jpg",
+    "width": 640,
+    "height": 640
+   }
+  ]
+ },
+ "src_hashes": {
+  "594": "07839775f4f364b34da10c58d2b44349d979483e4dda26fa5b1e26523c5e3255",
+  "604": "c3498be1d54be1d2ceeac68cf2e46a5b6a22f12088b245e27d151f3fe2fefb97",
+  "608": "df80632270a249d3bf69d6f88cf605b1dd85e27f5381f6e35a50515734855ac3",
+  "721": "90bbbb04f5cd2844e94693a56d3c816ecd376a9001a3cf3faf129f699ea112c5",
+  "780": "86631f76d3de9cc4799d28339efa24957d9b2bb63b538df1fc96b5f9fd895e5d",
+  "804": "7119dae662e498379a549752a7f82158b588882481b821c05cf6d7ab3cddc102",
+  "809": "cab36fc94ad7abdc7243ea05b5ab188626382250ea6da1e14983bbd223a8e051",
+  "810": "3ca7d3c22dc8115f0ac9cbd2f6ebf543b27c1633eb3a49b1a90d1bd5878d08fa",
+  "545": "e5e29ae1a22b501d453d59d6c1e20386b4d5ef5989a3a84cba1b35c96f0c29bb",
+  "606": "6c49d642559dcd63f413537cd7d392e053cc88e101e718ba30c4ca04fb97570a",
+  "418": "b9ae537d827abc5e9c30dd42c91196178e1c305d9bdc4ea8d1083419183a8356"
+ }
+}

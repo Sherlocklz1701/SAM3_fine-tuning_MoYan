@@ -123,3 +123,21 @@
 - 已确认 loader（COCO_FROM_JSON include_negatives=True）对 0 标注图生成全类别空目标负样本查询 → 加入负样本有效。
 - 任务：task-3(trainer)=数据并入+loader 校验；task-4(evaluator)=复审计(等 task-3)+黑头 FP 排查+whiteheads 排查。均禁 GPU，第二轮训练未启动。
 - 边界：11 张 = 首批【确认阴性】；与 reference 阴性分开计量（evaluator）。第二轮训练待用户确认。
+
+## trainer round2 数据并入完成（2026-11-06 10:15 CST，task-3）
+- **并入完成 + loader 校验全部通过**。详见 runs/SAM3FT-001/data-v2/（handoff.md、split_manifest_round2.json、merge_negatives_round2.py、verify_loader_negatives.py、audit_integrity.py、before/after_hashes.json、manifest_v2.json）。
+- 划分(seed=123)：train 8 = 594/604/608/721/780/804/809/810 → id 695-702；valid 2 = 545/606 → id 99-100；test 1 = 418 → id 100。尺寸 604=236x236、606=236x314、其余 640x640。
+- COCO jsons 只追加 images 条目、annotations 不加 → train 702/valid 100/test 100 图，anns 未变(5821/666/832)。manifest.json 更新 v2 段（sha256 before 246b72af→after 7efe1ce0）。
+- 新负样本 sha256 已列（normal_594=07839775… 等 11 个），与源文件一致；/root/normal 原样（11 文件）。
+- **loader 校验**：COCO_FROM_JSON(include_negatives=True) 三 split 全 PASS——每张负样本图返回 blackheads/pustules/whiteheads 三 query 且 0 目标（chunk=None 与 chunk_size=2 两种均验证），不丢不误当正例。
+- 全程 CPU、禁 GPU；未改原始图/标注/评估配置；before/after 哈希留痕。已通知 evaluator 可复审计（task-4）。
+
+## Round-2 处置完成（2026-11-06 10:00–11:00 CST）
+- trainer task-3 完成：11 张确认阴性 human-readable face 并入（train+8/valid+2/test+1），0 标注负样本，loader 校验 11/11 PASS，哈希齐（runs/SAM3FT-001/data-v2/）。
+- evaluator task-4 完成：
+  - 复审计 A1-A4 all_passed（独立重算哈希一致）。
+  - 黑头 FP：确认阴性 11 张 blackheads FP=0/11（thr0.3-0.7 全 0）→"干净图凭空检黑头"无证据；过检=真阳性高密度图内邻近/分裂小框；建议运行阈值 0.5（平衡）或 0.7（近零 FP，R↓）。
+  - whiteheads：test 178 FN 中 140(78.7%) 为 img3/img66 类混淆（定位 IoU≈0.9 但标成脓疱），33 框精度（img87/48），5 其它；valid 高密度图正常 → 指向类混淆/负迁移，H2 GT 一致性待人工复核（round2_results/round2_visuals/ 存图）。
+  - 确认阴性推理按批准方案 (a) 在 GPU0 隔离目录跑（配置哈希 a6f4e00e…852e，ft 权重，未动冻结 eval/test_ft 日志）。
+- decision.md 增 §9；product 仍 not_ready；comparison=mixed。
+- 待用户拍板：是否开第二轮训练（及是否先人工复核 img3/66/87/48 GT）。

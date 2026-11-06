@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.0",
+  "experiment_id": "SKIN-E001",
+  "round": 2,
+  "task_id": "task-3",
+  "role": "trainer",
+  "objective": "将 11 张用户确认无黑头人脸照按 seed=123 确定性划分 8/2/1 并入 mun-trung-ca 三划分，作为【确认阴性】负样本，并校验 COCO_FROM_JSON loader",
+  "date_utc": "2026-11-06",
+  "source_dir": "/root/normal (只读，未修改)",
+  "confirmed_negative": true,
+  "split_rule": "seed=123 固定：train=594/604/608/721/780/804/809/810; valid=545/606; test=418",
+  "annotation_policy": "只追加 images 条目，annotations 不追加任何条目（0 标注 + include_negatives=True → 全类别空目标负样本）",
+  "new_image_size_note": "604=236x236, 606=236x314, 其余=640x640 (RGB)",
+  "splits": {
+    "train": {
+      "original_images": 694,
+      "after_images": 702,
+      "new_ids_start": 695,
+      "additions": [
+        {"n": 594, "new_id": 695, "file_name": "normal_594.jpg", "width": 640, "height": 640, "sha256": "07839775f4f364b34da10c58d2b44349d979483e4dda26fa5b1e26523c5e3255"},
+        {"n": 604, "new_id": 696, "file_name": "normal_604.jpg", "width": 236, "height": 236, "sha256": "c3498be1d54be1d2ceeac68cf2e46a5b6a22f12088b245e27d151f3fe2fefb97"},
+        {"n": 608, "new_id": 697, "file_name": "normal_608.jpg", "width": 640, "height": 640, "sha256": "df80632270a249d3bf69d6f88cf605b1dd85e27f5381f6e35a50515734855ac3"},
+        {"n": 721, "new_id": 698, "file_name": "normal_721.jpg", "width": 640, "height": 640, "sha256": "90bbbb04f5cd2844e94693a56d3c816ecd376a9001a3cf3faf129f699ea112c5"},
+        {"n": 780, "new_id": 699, "file_name": "normal_780.jpg", "width": 640, "height": 640, "sha256": "86631f76d3de9cc4799d28339efa24957d9b2bb63b538df1fc96b5f9fd895e5d"},
+        {"n": 804, "new_id": 700, "file_name": "normal_804.jpg", "width": 640, "height": 640, "sha256": "7119dae662e498379a549752a7f82158b588882481b821c05cf6d7ab3cddc102"},
+        {"n": 809, "new_id": 701, "file_name": "normal_809.jpg", "width": 640, "height": 640, "sha256": "cab36fc94ad7abdc7243ea05b5ab188626382250ea6da1e14983bbd223a8e051"},
+        {"n": 810, "new_id": 702, "file_name": "normal_810.jpg", "width": 640, "height": 640, "sha256": "3ca7d3c22dc8115f0ac9cbd2f6ebf543b27c1633eb3a49b1a90d1bd5878d08fa"}
+      ]
+    },
+    "valid": {
+      "original_images": 98,
+      "after_images": 100,
+      "new_ids_start": 99,
+      "additions": [
+        {"n": 545, "new_id": 99, "file_name": "normal_545.jpg", "width": 640, "height": 640, "sha256": "e5e29ae1a22b501d453d59d6c1e20386b4d5ef5989a3a84cba1b35c96f0c29bb"},
+        {"n": 606, "new_id": 100, "file_name": "normal_606.jpg", "width": 236, "height": 314, "sha256": "6c49d642559dcd63f413537cd7d392e053cc88e101e718ba30c4ca04fb97570a"}
+      ]
+    },
+    "test": {
+      "original_images": 99,
+      "after_images": 100,
+      "new_ids_start": 100,
+      "additions": [
+        {"n": 418, "new_id": 100, "file_name": "normal_418.jpg", "width": 640, "height": 640, "sha256": "b9ae537d827abc5e9c30dd42c91196178e1c305d9bdc4ea8d1083419183a8356"}
+      ]
+    }
+  },
+  "artifacts_updated": {
+    "coco": {
+      "train": {"path": "/root/data/sam3_vl/mun-trung-ca/train/_annotations.coco.json", "sha256_before": "ce2d8243c82d0ad20065f0da9b663156f51e151c155c1309f4a3164610a3b422", "sha256_after": "ad6bacc12c4de8dfd47436eb59326ef7602889ada986d0ea9c8c1fab3f4484fe"},
+      "valid": {"path": "/root/data/sam3_vl/mun-trung-ca/valid/_annotations.coco.json", "sha256_before": "efa8d99b032ac77f50194ed04081ea66120c6c85a33ddc1684578267c1505668", "sha256_after": "23f9524d52b47b03aff12376318fd568891e408efe4d0a50bfc366a46ed917db"},
+      "test": {"path": "/root/data/sam3_vl/mun-trung-ca/test/_annotations.coco.json", "sha256_before": "47003fe260513b6a6e1626e7cce6fa68aa855ee5f873c3c93a2f96c326c1a2bc", "sha256_after": "ede4aa663883c0ec699e8a17adac6171207e2386a0784f7a6954407e967bcdab"}
+    },
+    "manifest": {
+      "path": "/root/data/sam3_vl/manifest.json",
+      "sha256_before": "246b72afa12276f7aa56df258d57cbda6ec40ccbed30ff9aa2e13aa4cd11c9b8",
+      "sha256_after": "7efe1ce004d04a865d97809460b2c6b4a291069801e121010f13592be128c415"
+    }
+  },
+  "loader_verification": {
+    "method": "sam3.train.data.coco_json_loaders.COCO_FROM_JSON, include_negatives=True; 每张新增负样本图校验；chunk=None（每图 1 datapoint）与 category_chunk_size=2（val 配置风格，跨 chunk 合计）两种方式",
+    "result": "ALL PASS: 11/11 张负样本图均返回 blackheads/pustules/whiteheads 三 query 且每 query object_ids_output 长度=0（0 目标），annotations 空",
+    "evidence_file": "verify_loader_negatives.py (本地 + /root/sam3work/verify_loader_negatives.py)"
+  }
+}

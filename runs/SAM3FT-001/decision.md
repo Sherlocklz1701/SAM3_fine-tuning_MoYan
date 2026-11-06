@@ -64,3 +64,20 @@ thr0.5（reference）：blackheads P=.518 R=.880（TP73/FP68/FN10，每图FP .69
 - 训练交接：runs/SAM3FT-001/train/handoff.md、hash_manifest.md、spec/、artifacts/
 - 评估：runs/SAM3FT-001/evaluation/{evaluation_summary.md, comparison_report.md, data_audit.md, frozen_eval_protocol.md, ckpt_load_fix.md, d02_sensitivity.md, results/, configs/, scripts/}
 - 运行记忆：OPERATION_LOG.md
+
+## 9. 第二轮处置（2026-11-06，用户指令：并入确认阴性 + 黑头过检排查 + whiteheads 排查）
+### 9.1 数据
+- 11 张【确认阴性】（用户人工确认无黑头）人脸照（/root/normal，只读未动）并入：train +8（normal 594/604/608/721/780/804/809/810，新 id 695-702，共 702 图）、valid +2（545/606，id 99-100，共 100）、test +1（418，id 100，共 100）。
+- 0 标注（全类别负样本）；COCO before→after 哈希留痕；loader 校验 11/11 PASS（不会丢弃/不会当正例）；评估侧复审计 A1-A4 all_passed。清单与 sha256 见 runs/SAM3FT-001/data-v2/ 与 runs/SAM3FT-001/evaluation/round2_data_audit.md。
+### 9.2 黑头过检（FP）排查结论
+- 【确认阴性 11 张】blackheads 检出 = **0/11**（thr 0.3/0.4/0.5/0.7 全 0）→ 干净人脸照不凭空检黑头；pustules 3/11、whiteheads 0/11（@thr0.5）。
+- 过检集中于**真阳性高密度图**的邻近/分裂小框：thr 0.4→0.5，test 每图 FP 1.65→0.76、P 0.607→0.764（R 0.785→0.757）；thr 0.7 近零 FP（P 0.919，R 0.175）。
+- 建议运行阈值：默认 0.5（与冻结 final-test 一致）；保守 0.6-0.7（二轮后按数据重冻结）。
+### 9.3 whiteheads 退化归因
+- test 178 FN：140（78.7%）= img3/img66 两张高密度图**类混淆**——定位正确（IoU≈0.9）但标成脓疱(类2)；33（18.5%）=框精度类（img87/img48）；5=其它。valid 同类高密度图（img12 43框42tp）正常 → 非纯密度。
+- 最可能 H1 类混淆/负迁移（证据强）；**H2 GT 标注一致性待人工复核**（img3/img66 是否真标错，无像素真值无法目检，已存图 round2_results/round2_visuals/）。
+- 缓解（二轮候选）：类别重加权/焦点损失区分白头↔脓疱(R1)、极端密度小目标上采样(R2)、人工复核 GT(R3，优先)、白头置信门控(R4 产品侧)、仅黑头单类(R5)、test-外分布入 valid(R6)。
+### 9.4 分项状态（round-2 处置后，不变）
+execution=succeeded（round-1）；detection=baseline_only；mask/target_domain=insufficient_evidence；product=not_ready；comparison_to_baseline=mixed（whiteheads 退化已归因、未修复）。
+### 9.5 待办
+- **是否开第二轮训练由用户定**（本文件为其提供依据）。二轮建议内容（若开）：train 702（含 8 确认阴性）+ 类别重加权/焦点损失（对 H1 类混淆）+ 可选仅黑头单类；同时请求用户/人工复核 img3/66/87/48 GT（R3）。二轮需重新冻结评估协议与阈值（test 现含 1 张确认阴性）。
