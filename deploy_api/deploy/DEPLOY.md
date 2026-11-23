@@ -66,6 +66,8 @@ ssh 4090 'tail -f /root/weights_bundle/deploy_api/serve.log'
 
 ## 6. 对外暴露 + HTTPS（宿主机侧，需 docker/host 权限）
 
+> 完整可复用模板见 [`host/`](host/)：`docker-compose.yml` + `nginx.conf` + `README.md`（API 容器化 + nginx 自动 HTTPS + 健康检查 + 崩溃自启）。
+
 服务绑定 `0.0.0.0:8000`（容器内所有接口）。客户端要够到它，需在**宿主机**发布端口并反代（API key 不能明文过网，务必上 HTTPS）：
 
 ```bash
