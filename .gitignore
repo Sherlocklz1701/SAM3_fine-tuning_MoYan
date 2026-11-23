@@ -1,3 +1,14 @@
 .DS_Store
 __pycache__/
 *.pyc
+
+# 本地虚拟环境
+.venv/
+
+# 密钥 / 隐私（repo 可能公开，绝不提交真实密钥）
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets.*
