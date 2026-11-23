@@ -12,3 +12,7 @@ __pycache__/
 *.key
 *.pem
 secrets.*
+
+# 权重 / 实验数据 / 训练图片（体积大 + 隐私，不进 git）
+runs/
+evidence/
