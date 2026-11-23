@@ -12,14 +12,18 @@ import os
 from .app import DEFAULT_MAX_BYTES, DEFAULT_OVERLAY_MAX_EDGE, DEFAULT_OVERLAY_QUALITY, create_app
 from .segmenter import Sam3Segmenter
 
+# 权重与词表默认放在 deploy_api 包的上一级目录（即 weights_bundle/），
+# 使 bundle 自包含：模型 + bpe + deploy_api 同放一个目录即可跑。
+_BUNDLE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 
 def main():
     ap = argparse.ArgumentParser(description="SAM3FT-001 分割 API 服务")
-    ap.add_argument("--base", default="/root/models/sam3/sam3.pt")
+    ap.add_argument("--base", default=os.path.join(_BUNDLE_DIR, "sam3.pt"))
     ap.add_argument("--model-only",
-                    default="/root/runs/sam3ft-muntrungca_lora_r6/final/current_r6_ep14/model_only_r6_ep14.pth")
+                    default=os.path.join(_BUNDLE_DIR, "model_only_r6_ep14.pth"))
     ap.add_argument("--bpe",
-                    default="/root/sam3-main/sam3/assets/bpe_simple_vocab_16e6.txt.gz")
+                    default=os.path.join(_BUNDLE_DIR, "bpe_simple_vocab_16e6.txt.gz"))
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--resolution", type=int, default=1008)
     ap.add_argument("--host", default="0.0.0.0")
