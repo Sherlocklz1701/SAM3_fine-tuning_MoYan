@@ -17,7 +17,7 @@ if [ -f "$ROOT/deploy_api/.env" ]; then
 fi
 
 while true; do
-  /root/miniconda3/envs/uly/bin/python -m deploy_api.serve --host 127.0.0.1 --port 8000
+  /root/miniconda3/envs/uly/bin/python -m deploy_api.serve --host 0.0.0.0 --port 8000
   rc=$?
   echo "[$(date '+%F %T')] serve exited rc=$rc" >> "$ROOT/deploy_api/serve.log"
   if [ -f "$STOP_FLAG" ]; then

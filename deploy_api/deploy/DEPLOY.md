@@ -64,7 +64,16 @@ ssh 4090 'tail -f /root/weights_bundle/deploy_api/serve.log'
 
 > ⚠️ 限制：进程在 SSH 断开后仍存活、崩溃后自动重启；但**容器整体重启时不会自启**（容器启动命令固定为 `tail -f /dev/null`）。容器重启后需重跑上面启动命令，或把 `run.sh` 加进容器的启动脚本。
 
-## 6. nginx 反代（如需公网，终结 HTTPS + 保留 X-API-Key）
+## 6. 对外暴露 + HTTPS（宿主机侧，需 docker/host 权限）
+
+服务绑定 `0.0.0.0:8000`（容器内所有接口）。客户端要够到它，需在**宿主机**发布端口并反代（API key 不能明文过网，务必上 HTTPS）：
+
+```bash
+# 宿主机：发布端口（重启容器时加 -p 8000:8000，或改 docker compose）
+docker run ... -p 8000:8000 ...
+
+# 宿主机：nginx 反代，终结 HTTPS + 保留 X-API-Key 头
+```
 
 ```nginx
 location /segment/ {

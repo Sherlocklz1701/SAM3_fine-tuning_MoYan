@@ -22,7 +22,7 @@ def main():
                     default="/root/sam3-main/sam3/assets/bpe_simple_vocab_16e6.txt.gz")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--resolution", type=int, default=1008)
-    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8000)
     args = ap.parse_args()
 
