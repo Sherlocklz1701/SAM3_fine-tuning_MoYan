@@ -32,7 +32,7 @@
   - `detector_prefix_r6_ep14.pth`（λ=1.0 主权重，3.36GB）
   - `model_only_r6_ep14.pth`（标准键，3.36GB，λ 混合计算用）
   - `lora_adapter_r6_ep14.pth`（LoRA 增量，43MB）
-  - `MANIFEST.json` / `LORA_POLICY.json` / `README.md` / `deploy_segment.py`（现有 CLI）
+  - `MANIFEST.json` / `LORA_POLICY.json` / `README.md` / `deploy_api/`（API 服务，原 CLI 已移除）
   - `sam3ft_weights_r6_ep14.tar`（10.22GB 打包）
 - 推理环境：`python=/root/miniconda3/envs/uly/bin/python`，torch 2.9.1+cu128，PIL，numpy，sam3。
 
@@ -87,10 +87,10 @@
 - dark circles：任意 λ 均 0 激活，当前模型族不可分割 → 返回空结果并如实说明。
 - acne 等域外：仅低置信弱迁移，λ=0.1 是保守默认，不代表可靠分割。
 
-## 8. 下一步（已实现，待启用 systemd）
+## 8. 状态（已实现并常驻运行）
 
 - [x] 新增 `deploy_api/` 包（`app.py` + `segmenter.py` + `lam_policy.py` + `serve.py` + tests）。
 - [x] 在 4090 上冒烟通过（λ=1.0 黑头 32 检出 / λ=0.1 acne / 401 / healthz / readyz）。
-- [ ] 启用 systemd 常驻 + nginx 反代（见 `deploy_api/deploy/DEPLOY.md`）。
-
-> **实现说明（T1 取舍）**：`segmenter.py` 是从现有 `deploy_segment.py` **适配重写**的可复用推理核心，而非把 CLI 改为 import 它——现有 CLI 未动（保持可独立运行的工作参考）。代价是两份推理逻辑（λ 混合 / 权重加载）会随维护漂移；若之后要收敛，可把 CLI 改成 import `deploy_api.segmenter`。
+- [x] 常驻运行（容器无 systemd → nohup + `run.sh` 自动重启，绑定 `0.0.0.0:8000`）。
+- [x] 移除原 `deploy_segment.py` CLI，API 为唯一入口。
+- [ ] 宿主机发布端口 + HTTPS 反代（见 `deploy_api/deploy/host/` 模板）。

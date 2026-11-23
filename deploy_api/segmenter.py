@@ -1,6 +1,6 @@
 """真实 SAM3 分割器（常驻推理核心）。
 
-从 deploy_segment.py 抽取的推理逻辑：构建 base 模型 → 按 λ 混合权重 →
+自包含的推理逻辑：构建 base 模型 → 按 λ 混合权重 →
 单图文本提示分割 → 返回 boxes / scores / masks。
 
 只在装有 sam3 + torch(cuda) 的推理机（4090）上导入本模块。

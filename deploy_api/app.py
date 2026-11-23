@@ -114,7 +114,7 @@ def create_app(segment_fn: Callable, *, api_key: Optional[str] = None,
             raise HTTPException(status_code=503, detail="server busy, retry later")
         try:
             # conf 同时传给 segment_fn（Sam3Processor 的 confidence_threshold）
-            # 并在下方再做一次 >=conf 过滤；两者与 deploy_segment.py 原口径一致。
+            # 并在下方再做一次 >=conf 过滤（processor 阈值 + 显式过滤，双保险）。
             result = await run_in_threadpool(segment_fn, img, prompt, float(conf))
         finally:
             sem.release()
