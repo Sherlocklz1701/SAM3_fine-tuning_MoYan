@@ -46,14 +46,23 @@ ssh 4090 'curl -s -H "X-API-Key: smoke" -F "prompt=blackheads" -F "file=@/path/t
 ssh 4090 'curl -s -H "X-API-Key: smoke" -F "prompt=acne" -F "file=@/path/to/skin.jpg" http://127.0.0.1:8000/segment'   # λ=0.1 分支
 ```
 
-## 5. systemd 常驻
+## 5. 常驻（容器无 systemd → nohup + 自动重启循环）
+
+这台 4090 是 **Docker 容器**（PID 1 为 `docker-init`，无 systemd/supervisord），用 `nohup` 脱离 SSH 会话 + `run.sh` 崩溃自动重启。
 
 ```bash
-ssh 4090 'cp /root/weights_bundle/deploy_api/deploy/sam3ft-segment.service /etc/systemd/system/ &&
-systemctl daemon-reload &&
-systemctl enable --now sam3ft-segment &&
-systemctl status sam3ft-segment'
+# 启动（会先等模型加载 ~40s，之后 /readyz 才就绪）
+ssh 4090 'nohup bash /root/weights_bundle/deploy_api/deploy/run.sh > /root/weights_bundle/deploy_api/serve.log 2>&1 &
+sleep 1; cat /root/weights_bundle/deploy_api/serve.pid 2>/dev/null'
+
+# 停止
+ssh 4090 'bash /root/weights_bundle/deploy_api/deploy/stop.sh'
+
+# 查看日志 / 状态
+ssh 4090 'tail -f /root/weights_bundle/deploy_api/serve.log'
 ```
+
+> ⚠️ 限制：进程在 SSH 断开后仍存活、崩溃后自动重启；但**容器整体重启时不会自启**（容器启动命令固定为 `tail -f /dev/null`）。容器重启后需重跑上面启动命令，或把 `run.sh` 加进容器的启动脚本。
 
 ## 6. nginx 反代（如需公网，终结 HTTPS + 保留 X-API-Key）
 
