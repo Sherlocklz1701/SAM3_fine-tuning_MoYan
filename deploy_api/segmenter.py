@@ -50,6 +50,14 @@ class Sam3Segmenter:
         self.mo_sd = self._load_state(model_only_path)
         self.current_lam = None
 
+        # Sam3Processor 只在启动时建一次、跨请求复用；
+        # 每请求重建会导致其内部图像特征/缓冲不被及时释放，长期跑显存持续增长。
+        # confidence_threshold 固定为 0.0（返回全部候选），真正的 conf 过滤由 app 层
+        # 的 `scores >= conf` 完成，与原先「processor 阈值 + 手动过滤」结果一致。
+        from sam3.model.sam3_image_processor import Sam3Processor
+        self.processor = Sam3Processor(self.model, resolution=self.resolution,
+                                       device=self.device, confidence_threshold=0.0)
+
     @staticmethod
     def _load_state(path):
         import torch
@@ -73,18 +81,13 @@ class Sam3Segmenter:
         self.current_lam = lam
 
     def segment(self, image, prompt, conf):
-        from sam3.model.sam3_image_processor import Sam3Processor
-
         lam = lambda_for_prompt(prompt)
         self._apply_lam(lam)
 
         with self._torch.inference_mode(), \
                 self._torch.autocast(self.device, dtype=self._torch.bfloat16):
-            processor = Sam3Processor(self.model, resolution=self.resolution,
-                                      device=self.device,
-                                      confidence_threshold=conf)
-            state = processor.set_image(image)
-            state = processor.set_text_prompt(prompt, state)
+            state = self.processor.set_image(image)
+            state = self.processor.set_text_prompt(prompt, state)
             boxes = state["boxes"].float().cpu().numpy()
             scores = state["scores"].float().cpu().numpy()
             masks = state["masks"].cpu().numpy()
