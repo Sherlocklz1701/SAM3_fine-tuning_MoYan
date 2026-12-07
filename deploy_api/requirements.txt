@@ -1,15 +1,26 @@
-fastapi
-uvicorn[standard]
-python-multipart
-pillow
-numpy
+# ============================================================
+# 环境依赖（含版本号，供 4090 推理机重建环境参考）
+# conda 环境：uly（python 3.12.16）
+# ============================================================
 
-# 仅推理机（4090，已装于 /root/miniconda3/envs/uly）：
-# torch
-# sam3
+# ---- HTTP 服务（pip 安装）----
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+python-multipart==0.0.34
+pillow==13.0.0
 
-# 皱纹/黑眼圈 CV 依赖（纯 CPU，已装于 4090 的 uly 环境）：
-# scipy          # 皱纹 Hessian gaussian_filter / gaussian_filter1d
-# scikit-image   # 皱纹骨架化 skeletonize + 迟滞阈值 apply_hysteresis_threshold
-# opencv-python  # 皱纹/黑眼圈 ROI、闭运算、骨架、overlay 渲染
-# mediapipe      # FaceLandmarker（dark_circles 眼周 ROI / 皱纹分区关键点）
+# ---- 数值计算 / 图像处理 ----
+numpy==2.5.4
+scipy==1.17.1
+scikit-image==0.26.0
+opencv-python==5.1.0
+
+# ---- 人脸关键点 / 分割（皱纹皮肤掩码）----
+mediapipe==1.2.3
+
+# ---- 深度学习（conda 安装，需 pytorch cu128 索引）----
+# torch==2.9.1+cu128
+
+# ---- SAM3（editable，非 pip 包）----
+# sam3 来自 checkout：/root/models/sam3ft/code/sam3-main
+# 运行时需 PYTHONPATH 指向该 checkout（sam3_lora 也在其中，非 pip 包）
