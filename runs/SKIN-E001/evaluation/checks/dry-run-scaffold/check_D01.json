@@ -1,8 +1,0 @@
-{
-  "check_id": "D01",
-  "description": "数据有效性核对",
-  "detail": {},
-  "evidence": [],
-  "reason": "dataset_audit 不存在或为占位，无法核对 D01",
-  "status": "not_run"
-}

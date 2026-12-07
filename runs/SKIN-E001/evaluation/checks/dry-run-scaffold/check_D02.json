@@ -1,8 +1,0 @@
-{
-  "check_id": "D02",
-  "description": "区域框/粒度不明整图隔离核对",
-  "detail": {},
-  "evidence": [],
-  "reason": "quarantine_manifest 不存在或为占位，无法核对 D02",
-  "status": "not_run"
-}

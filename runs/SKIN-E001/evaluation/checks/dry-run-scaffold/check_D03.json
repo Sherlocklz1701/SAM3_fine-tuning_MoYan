@@ -1,8 +1,0 @@
-{
-  "check_id": "D03",
-  "description": "来源组不跨集合核对",
-  "detail": {},
-  "evidence": [],
-  "reason": "source_groups、split_manifest 不存在或为占位，无法核对 D03",
-  "status": "not_run"
-}

@@ -1,8 +1,0 @@
-{
-  "check_id": "D06",
-  "description": "覆盖统计复现与冻结清单哈希",
-  "detail": {},
-  "evidence": [],
-  "reason": "dataset_audit、split_manifest、coverage_stats 不存在或为占位，无法核对 D06",
-  "status": "not_run"
-}

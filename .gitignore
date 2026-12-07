@@ -19,3 +19,15 @@ evidence/
 
 # 临时/scratch 脚本
 .r3_remote/
+
+# 内部 agent 协作 / 实验记录（不进公开 repo）
+AGENTS.md
+SOUL.md
+EVALUATION.md
+EXPERIMENT.md
+REPORT_POLICY.md
+OPERATION_LOG.md
+MIGRATION_PATHS.md
+roles/
+数据集核查与首轮实验.md
+部署API确认文档.md
