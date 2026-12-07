@@ -1,6 +1,11 @@
 # ============================================================
 # 环境依赖（含版本号，供 4090 推理机重建环境参考）
 # conda 环境：uly（python 3.12.16）
+#
+# 本文件是「关键直依赖」摘要；完整环境（全部 ~200 个包 + 版本）
+# 见同目录下两个文件（重建环境用这两个）：
+#   uly_env.yml                # conda 环境完整 spec（`conda env create -f uly_env.yml`）
+#   uly_pip_requirements.txt   # pip 完整依赖清单（`pip install -r uly_pip_requirements.txt`）
 # ============================================================
 
 # ---- Python 包（pip 安装）----
