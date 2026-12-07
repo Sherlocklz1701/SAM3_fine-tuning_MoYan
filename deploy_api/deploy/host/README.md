@@ -12,8 +12,11 @@
 ```bash
 mkdir -p weights certs
 docker cp 4090:/root/models/sam3/sam3.pt ./weights/
-docker cp 4090:/root/runs/sam3ft-muntrungca_lora_r6/final/current_r6_ep14/model_only_r6_ep14.pth ./weights/
-docker cp 4090:/root/sam3-main/sam3/assets/bpe_simple_vocab_16e6.txt.gz ./weights/
+docker cp 4090:/root/models/sam3ft/adapters/blackheads_r6_ep14/lora_adapter_r6_ep14.pth ./weights/
+docker cp 4090:/root/models/sam3ft/adapters/deploy_ckpt23_ckpt28/lora_adapter_dark_circles.pth ./weights/
+docker cp 4090:/root/models/sam3ft/adapters/deploy_ckpt23_ckpt28/lora_adapter_speckle.pth ./weights/
+docker cp 4090:/root/models/sam3ft/code/sam3-main/sam3/assets/bpe_simple_vocab_16e6.txt.gz ./weights/
+docker cp 4090:/root/models/sam3ft/face_landmarker.task ./weights/
 ```
 
 ### 2) 得到含 sam3+torch(cuda)+fastapi 的镜像

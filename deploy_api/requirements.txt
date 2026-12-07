@@ -7,3 +7,9 @@ numpy
 # 仅推理机（4090，已装于 /root/miniconda3/envs/uly）：
 # torch
 # sam3
+
+# 皱纹/黑眼圈 CV 依赖（纯 CPU，已装于 4090 的 uly 环境）：
+# scipy          # 皱纹 Hessian gaussian_filter / gaussian_filter1d
+# scikit-image   # 皱纹骨架化 skeletonize + 迟滞阈值 apply_hysteresis_threshold
+# opencv-python  # 皱纹/黑眼圈 ROI、闭运算、骨架、overlay 渲染
+# mediapipe      # FaceLandmarker（dark_circles 眼周 ROI / 皱纹分区关键点）

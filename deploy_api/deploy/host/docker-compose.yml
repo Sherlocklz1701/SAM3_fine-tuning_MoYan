@@ -16,13 +16,19 @@ services:
       python -m deploy_api.serve
       --host 0.0.0.0 --port 8000
       --base /models/sam3.pt
-      --model-only /models/model_only_r6_ep14.pth
+      --adapter-blackheads /models/lora_adapter_r6_ep14.pth
+      --adapter-dark-circles /models/lora_adapter_dark_circles.pth
+      --adapter-speckle /models/lora_adapter_speckle.pth
       --bpe /models/bpe_simple_vocab_16e6.txt.gz
+      --face-landmarker-task /models/face_landmarker.task
     volumes:
-      # 权重（只读）：先在宿主机 ./weights/ 放好三个文件（docker cp 从容器取出，见 README）
+      # 权重（只读）：sam3.pt + 3 个 lora adapter + bpe + face_landmarker.task（docker cp 从容器取出，见 README）
       - ./weights/sam3.pt:/models/sam3.pt:ro
-      - ./weights/model_only_r6_ep14.pth:/models/model_only_r6_ep14.pth:ro
+      - ./weights/lora_adapter_r6_ep14.pth:/models/lora_adapter_r6_ep14.pth:ro
+      - ./weights/lora_adapter_dark_circles.pth:/models/lora_adapter_dark_circles.pth:ro
+      - ./weights/lora_adapter_speckle.pth:/models/lora_adapter_speckle.pth:ro
       - ./weights/bpe_simple_vocab_16e6.txt.gz:/models/bpe_simple_vocab_16e6.txt.gz:ro
+      - ./weights/face_landmarker.task:/models/face_landmarker.task:ro
       # 代码（只读）：挂载 deploy_api 包（../.. 相对本文件 = deploy_api/）
       - ../../:/app/deploy_api:ro
     healthcheck:

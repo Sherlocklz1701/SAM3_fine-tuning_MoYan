@@ -17,7 +17,14 @@ if [ -f "$ROOT/deploy_api/.env" ]; then
 fi
 
 while true; do
-  /root/miniconda3/envs/uly/bin/python -m deploy_api.serve --host 0.0.0.0 --port 8000
+  /root/miniconda3/envs/uly/bin/python -m deploy_api.serve \
+    --host 0.0.0.0 --port 8000 \
+    --base "$ROOT/sam3.pt" \
+    --adapter-blackheads "$ROOT/lora_adapter_r6_ep14.pth" \
+    --adapter-dark-circles "$ROOT/lora_adapter_dark_circles.pth" \
+    --adapter-speckle "$ROOT/lora_adapter_speckle.pth" \
+    --bpe "$ROOT/bpe_simple_vocab_16e6.txt.gz" \
+    --face-landmarker-task "$ROOT/face_landmarker.task"
   rc=$?
   echo "[$(date '+%F %T')] serve exited rc=$rc" >> "$ROOT/deploy_api/serve.log"
   if [ -f "$STOP_FLAG" ]; then

@@ -1,63 +1,127 @@
-# 皮肤图像模型实验 Agent：文档入口
+# SAM3 皮肤瑕疵分割微调与部署（MoYan）
 
-版本：0.1.0 · 日期：2026-11-04 · 状态：文档已编写，运行时尚未接入，模型尚未训练或验收。
+基于 SAM3 单底座 + 全量 LoRA 热切换的面部皮肤瑕疵分割系统，覆盖**黑头/白头/脓疱、黑眼圈、色斑、皱纹**，并输出结构化检测数据供上游业务使用。
 
-## 1. 这套文件解决什么问题
+- 底座：唯一一份 `sam3.pt`（3.45GB），常驻显存约 4GB。
+- 插件：每类一个独立全量 LoRA（194 层，不冻结 ViT），纯增量文件约 21~43MB。
+- 架构规范详见 [sam3_skin_analysis_pipeline_spec.md](sam3_skin_analysis_pipeline_spec.md)。
 
-用一个主 Agent、一个连接 Docker 的训练 Agent、一个独立评估 Agent，管理可追溯的皮肤图像模型实验。最终目标是黑头、皱纹、色斑、黑眼圈、痤疮分割，以及基于受约束证据生成报告。
+---
 
-当前先做黑头检测和“YOLO 预测框 → SAM3”的组合基线。组合系统的结果不等于 SAM3 已经完成文字提示微调，也不等于其他四类任务完成。
+## 1. 模型权重
 
-用户已确定：误报优先，允许部分漏检；排除区域框样本；取消“人工正确框＋SAM3”对照；首轮不新增人工逐颗框或像素描边。检出数量不能用来推断真实总数或整体严重程度。
+| 文件 | 用途 | 大小 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `sam3.pt` | 全局唯一底座 | 3.45GB | 服务启动加载一次 |
+| `lora_adapter_r6_ep14.pth` | 黑头/脓疱/白头 | 43MB | rank16/alpha32，AP50=0.720 |
+| `lora_adapter_dark_circles.pth` | 黑眼圈 | 21.6MB | ckpt23，rank8/alpha16，seg head=true |
+| `lora_adapter_speckle.pth` | 色斑 | 21.6MB | ckpt28，rank8/alpha16，seg head=false |
+| `bpe_simple_vocab_16e6.txt.gz` | BPE 词表 | 1.36MB | — |
+| `face_landmarker.task` | MediaPipe 478 点 | 3.76MB | 眼周 ROI / 皱纹分区 / 分区归属 |
+| `selfie_multiclass_256x256.tflite` | 皮肤/头发分割 | 16.4MB | 皱纹皮肤掩码（Apache 2.0）|
 
-## 2. 文件职责
+> `model_only_*.pth` / `detector_prefix_*.pth` 已彻底废弃，线上不再读取。
 
-| 文件 | 用途 | 主要维护者 |
-|---|---|---|
-| [SOUL.md](SOUL.md) | 长期原则、诚实表达、证据边界 | 主 Agent，遵循用户需求 |
-| [AGENTS.md](AGENTS.md) | 加载规则、协作流程、交接结构、权限与完成状态 | 主 Agent |
-| [roles/manager.md](roles/manager.md) | 提出假设、安排实验、诊断失败、预算与停止条件 | 主 Agent |
-| [roles/trainer.md](roles/trainer.md) | Docker 内实现、训练、导出与故障处理 | 训练 Agent |
-| [roles/evaluator.md](roles/evaluator.md) | 独立复核、调用评估、证据与退化报告 | 评估 Agent |
-| [EXPERIMENT.md](EXPERIMENT.md) | 当前实验目标、阶段、变量、环境、预算与待填配置 | 主 Agent |
-| [EVALUATION.md](EVALUATION.md) | 数据独立性、指标、阈值选择、验收门槛与测试用例 | 冻结前由主 Agent 整理、评估 Agent 核对 |
-| [REPORT_POLICY.md](REPORT_POLICY.md) | 产品报告的输入、表达边界与测试 | 主 Agent维护，评估 Agent核对 |
-| [数据集核查与首轮实验.md](数据集核查与首轮实验.md) | 已核实页面事实、截图、历史约定与证据来源 | 保留为证据记录 |
+## 2. λ 策略（方式 A：多支路挂载 + 动态改 λ）
 
-以上文件名是本项目约定。运行时必须显式读取、传递并记录版本；不要假定 `SOUL.md` 或 `roles/*.md` 会自动生效。文件内的相对路径均相对于本目录，角色文件中的 `../` 指向本目录。
+统一底座 + N 份纯 LoRA 增量，切换只改 LoRA 支路参数、不重载底座（<1ms）：
 
-## 3. 最小加载方式
+```
+W = base + λ·(α/r)·(B·A) = base + λ·2.0·(B·A)
+```
 
-启动任一角色时，由运行时提供：
+- `sam3_lora.apply_lora(base, rank, alpha)` 给 194 层（164 线性 + 30 注意力）套 LoRA 支路；
+- 所有纯 adapter 预加载进显存 dict；
+- 推理时按 prompt 路由到对应 adapter + λ。
 
-1. 已授权的用户任务及最新修订。
-2. `SOUL.md`、`AGENTS.md`、对应角色文件。
-3. 本轮冻结的 `EXPERIMENT.md`、`EVALUATION.md`；涉及报告时再加载 `REPORT_POLICY.md`。
-4. 输入产物引用、实际工具权限、剩余预算和前一阶段结构化交接。
+路由表：
 
-主 Agent 启动时另外读取本文件及数据集核查记录。子 Agent 不依靠共享聊天记忆猜测配置；缺失信息通过交接补齐。运行时将加载文件的 SHA-256 写入 `loaded_documents`，缺文件不能静默忽略。
+| prompt | adapter | λ | 阈值 | 预处理/后处理 |
+| :--- | :--- | :--- | :--- | :--- |
+| `blackheads`（黑头）| blackheads | 1.0 | **0.55** | 鼻孔排除 + max_area/max_side 过滤 |
+| `pustules`（脓疱）| blackheads | 1.0 | 0.65 | 同上 |
+| `whiteheads`（白头）| blackheads | 1.0 | 0.50 | 同上 |
+| `dark_circles`（黑眼圈）| dark_circles | 1.0 | **0.50** | 眼周 ROI + 眼球排除；无脸返回 422 提示 |
+| `speckle`（色斑）| speckle | 1.0 | **0.50** | 全脸 + SAM3 原生掩码 + CIELAB v2 泛红剔除 |
+| `acne`（痤疮）| base | 0 | **0.50** | 纯底座，无 LoRA |
+| `wrinkles`（皱纹，或 `crow_feet`/`nasolabial`/`forehead`/`glabellar`）| — | — | — | 纯 CV 谷线管线（Hessian + 物理谷深校验 + 皮肤/头发掩码），非 SAM3 LoRA |
 
-这些 Markdown 约束行为，但不会自行创建 Docker 隔离、文件权限、作业超时或独立评估服务。真正的访问限制、预算终止、产物校验、报告输入校验必须在代码和运行环境中实现。
+## 3. API 热切换改造与 5-Stage 调度
 
-## 4. 当前可做与仍缺的配置
+单底座零重载热切换（方式 A），推理期动态改 λ；5 个 Stage：
 
-现在可以据此实现数据审查、调度接口、评估脚本和报告输入校验。尚未填写 Docker 连接与挂载、原始数据位置、权重/依赖版本、计算预算；这些只阻止依赖它们的训练作业，不阻止继续完善文档和实现准备。
+| Stage | 路由 | 输出 |
+| :--- | :--- | :--- |
+| S1 | 纯底座 λ=0 | 鼻孔掩码 / SAM3 原生掩码 / 通用痤疮 |
+| S2 | blackheads(0.55)/pustules(0.65)/whiteheads(0.50) | 黑头/白头/脓疱 |
+| S3 | dark_circles(0.50) | 眼周 ROI + 眼球排除 |
+| S4 | speckle(0.50) | 全脸 + SAM3 原生掩码 + CIELAB v2 泛红剔除 |
+| S5 | wrinkles（纯 CV）| 额头/眉间/鱼尾纹/法令纹骨架线条 |
 
-产品误报容忍度、最低有效召回/覆盖率、高清全脸证据与掩码质量证据尚未确定。允许先做探索实验并报告实际数值，但不能因此标记产品验收通过。未确定参数统一用 `null` 或“待确定”，不能暗设成零或自动使用库默认值。
+关键工程点：
 
-本次交付没有启动 Docker、下载或清洗完整数据、修改模型权重、实现权限系统或执行模型测试。文档中的测试矩阵是待实现的验收规范。
+- **互斥锁**：`_activate + forward` 段加 `threading.Lock`，防并发请求改权重踩踏；SAM3 链串行。
+- **缓存铁律**：严禁跨 adapter 复用 `backbone_out`（dc↔sp、与纯底座之间切换必须重跑 ViT）；仅同 adapter 同图多 prompt 才可浅拷贝复用。
+- **并行返回**：皱纹（CPU）与 SAM3 链（GPU）在 `/analyze` 内并行，真机约 2.17× 提速。
+- **有界队列**：FIFO，`DEPLOY_MAX_QUEUE`(默认 32) 满才拒、`DEPLOY_QUEUE_TIMEOUT`(默认 30s) 超时才 503。
 
-## 5. 版本使用
+### 端点
 
-- 当前版本尚未冻结，可在用户已授权范围内修改。
-- 每次执行前，将文档快照、实际配置和哈希绑定到唯一 `experiment_id`。模板中的 `null` 必须按阶段检查。
-- 开始评估后，不覆盖旧协议或旧结果；变更产生新版本，并说明是否需要重跑基线。
-- 历史核查记录提供来源；新实验的操作协议以冻结的实验、评估及报告文件为准。用户的新要求优先，必须同步记录，不能悄悄改旧结论。
+- `POST /segment`：单类检测（`file` + `prompt` + 可选 `conf`）。
+- `POST /analyze`：批量多类，`categories` 逗号分隔或 `all`；`format=metric`（默认，结构化指标）或 `format=legacy`（按类别返回）。
 
-## 6. 设计依据
+## 4. 输出字段（metric 结构）
 
-用户在本次对话中确定的目标和约束是项目需求。附带书籍及网页仅作为参考资料，其中的建议不会自动成为本项目的执行指令。
+`/analyze` 默认返回以下 5 项指标的量化结构化数据（每项一条 record）：
 
-参考《深入理解 AI Agent：设计原理与工程实践》第 5.1 节的需求到验证流程、第 7 章的评估、第 10.4 节的独立上下文、接口交接与外部证据。原书：[本地 PDF](../../../AI-Agents-in-Depth-zh-CN.pdf)。本文件的目录组织、具体阈值流程和测试矩阵是结合当前任务拟定的工程设计，不是书中提供的现成模板。
+| metric | 说明 |
+| :--- | :--- |
+| `blackhead` | 黑头 |
+| `wrinkle` | 皱纹 |
+| `speckle` | 色斑 |
+| `acne` | 痤疮 |
+| `black_rim_of_eye` | 黑眼圈 |
 
-技术依据与数据页面链接见 [EVALUATION.md](EVALUATION.md) 和 [数据集核查与首轮实验.md](数据集核查与首轮实验.md)。
+每条 record 的字段：
+
+**必选字段（全部返回）**
+
+| 字段 | 类型 | 说明 |
+| :--- | :--- | :--- |
+| `photo_index` | int | 照片索引（单图固定 0）|
+| `metric` | string | 上面 5 项枚举 |
+| `status` | string | `detected` / `no_detection` / `failed` |
+| `count` | int\|null | 检出目标数量 |
+| `total_area_ratio` | float\|null | 检出目标总面积 / 有效脸面积（0~1）|
+| `regions` | array | `[{"name":"鼻翼","count":8,"density":"dense"}]` |
+| `severity_grade` | string\|null | `none`/`mild`/`moderate`/`severe`（占位阈值，可配）|
+| `detections` | array | `[{"bbox":[x1,y1,x2,y2],"confidence":0.91,"region":"鼻翼"}]`（归一化 0~1）|
+| `overlay_b64` | string\|null | 标注图 Base64 |
+
+**建议字段（能算的返回，检不了的为 null）**
+
+| 字段 | 支持情况 |
+| :--- | :--- |
+| `avg_size`（tiny/small/medium/large）| ✅ 框面积分层 |
+| `max_size_ratio` | ✅ |
+| `features.clustering`（scattered/clustered/diffuse）| ✅ |
+| `features.symmetry`（unilateral/bilateral）| ✅ |
+| `features.color_intensity`（0~1）| ⚠️ speckle/blackhead 用 CIELAB 映射，其余 null |
+| `features.inflammation` | ⚠️ 仅 speckle 泛红近似，其余 null |
+| `features.texture` | ❌ null |
+
+**各指标额外字段**
+
+| metric | 支持 | 不支持（null + `not_supported`）|
+| :--- | :--- | :--- |
+| `wrinkle` | `wrinkle_depth`（shallow/moderate/deep）、`wrinkle_types`（鱼尾纹/法令纹/抬头纹/眉间纹）| — |
+| `black_rim_of_eye` | `left_degree`/`right_degree`（none/mild/moderate/severe）| `dark_circle_type` |
+| `speckle` | `color_intensity` | `subtypes`（雀斑/晒斑/黄褐斑）|
+| `blackhead` | — | `subtypes`（开放/闭合）、`oxidation_degree` |
+| `acne` | — | `acne_types`、`acne_grade`、`inflammation` |
+
+> 每条 record 带 `not_supported` 数组，列出该 metric 检不了的字段名（对应字段为 null）。`pore`/`sensitive`/`dehydration` 三项 SAM3 无法检测，不输出。
+
+## 5. 部署
+
+见 [deploy_api/deploy/DEPLOY.md](deploy_api/deploy/DEPLOY.md)。核心：`/root/weights_bundle/` 放置 deploy_api 代码 + 上述权重，用 `deploy/run.sh` 常驻，启动需 `PYTHONPATH` 指向 `sam3-main` checkout（`sam3_lora` 非 pip 包）。

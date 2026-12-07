@@ -1,6 +1,6 @@
 # 协作与执行协议
 
-版本：0.1.0。此文件定义拟部署的三 Agent 系统；编写这些规范本身不代表启动实验。
+版本：0.2.0。此文件定义拟部署的三 Agent 系统；编写这些规范本身不代表启动实验。
 
 ## 1. 入口与规则来源
 
@@ -22,6 +22,8 @@
 
 ## 3. 工作循环
 
+先按 [实验任务目录](EXPERIMENT.md) 选择类别并填写任务卡。将任务卡和哈希列入交接的输入引用，训练和评估共用同一版本。报告任务读取 [逐类报告契约](REPORT_POLICY.md)。
+
 1. **提出问题**：主 Agent 写清当前现象、候选原因、可证伪假设、唯一主要变更与预算。
 2. **审查输入**：核实数据、划分、角色加载、环境和产物引用。未知信息只阻止依赖它的阶段。
 3. **冻结本轮**：保存实验协议、评估协议、实际配置与哈希；禁止在看到测试结果后追改。
@@ -38,19 +40,21 @@
 
 ```json
 {
-  "schema_version": "1.0",
-  "experiment_id": "SKIN-E001",
-  "task_id": "SKIN-E001-E0-AUDIT",
+  "schema_version": "2.0",
+  "experiment_id": "REDDENING-EXAMPLE",
+  "task_id": "REDDENING-EXAMPLE-AUDIT",
   "role": "trainer",
-  "idempotency_key": "SKIN-E001-E0-AUDIT-attempt-1",
-  "objective": "审查已有框标注，生成清洁数据清单，不修改原始文件",
+  "category": "local_redness",
+  "task_card_ref": "spec/task-card.md",
+  "idempotency_key": "REDDENING-EXAMPLE-AUDIT-attempt-1",
+  "objective": "核查泛红数据的标注类型、阴性资格和拍摄条件",
   "loaded_documents": [],
   "input_refs": [],
-  "protocol_versions": {"experiment": "0.1.0", "evaluation": "0.1.0"},
+  "protocol_versions": {"experiment": "0.2.0", "evaluation": "0.2.0"},
   "write_scope": [],
   "budget": {"wall_time_minutes": null, "gpu_hours": null, "max_attempts": null},
   "expected_artifacts": ["dataset_audit", "quarantine_manifest", "split_manifest"],
-  "acceptance_checks": ["EVALUATION.md:D01-D06"]
+  "acceptance_checks": ["EVALUATION.md:D01,D03-D06"]
 }
 ```
 
@@ -63,10 +67,12 @@
 
 ```json
 {
-  "schema_version": "1.0",
-  "experiment_id": "SKIN-E001",
-  "task_id": "SKIN-E001-E0-AUDIT",
+  "schema_version": "2.0",
+  "experiment_id": "REDDENING-EXAMPLE",
+  "task_id": "REDDENING-EXAMPLE-AUDIT",
   "role": "trainer",
+  "category": "local_redness",
+  "task_card_ref": "spec/task-card.md",
   "status": "needs_input",
   "summary": "示例：尚未绑定原始数据路径，未执行审查",
   "artifacts": [],
@@ -81,7 +87,7 @@
 
 ## 5. 最终记录必须拆开状态
 
-主 Agent 每轮记录以下字段，未运行的阶段不填成功：
+每次作业记录 execution_status。其余状态随类别键分别保存，注明适用场景、证据和基线差异。一次作业可以返回多个类别，不适用的检测环节填 not_assessed 并写明原因。共享权重另附痤疮回归状态。
 
 | 字段 | 允许状态 | 含义 |
 |---|---|---|
