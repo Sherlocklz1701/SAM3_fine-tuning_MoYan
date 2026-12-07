@@ -3,19 +3,15 @@
 # conda 环境：uly（python 3.12.16）
 # ============================================================
 
-# ---- HTTP 服务（pip 安装）----
+# ---- Python 包（pip 安装）----
 fastapi==0.165.0
 uvicorn[standard]==0.54.0
 python-multipart==0.0.34
 pillow==13.0.0
-
-# ---- 数值计算 / 图像处理 ----
 numpy==2.5.4
 scipy==1.17.1
 scikit-image==0.26.0
 opencv-python==5.1.0
-
-# ---- 人脸关键点 / 分割（皱纹皮肤掩码）----
 mediapipe==1.2.3
 
 # ---- 深度学习（conda 安装，需 pytorch cu128 索引）----
@@ -24,3 +20,16 @@ mediapipe==1.2.3
 # ---- SAM3（editable，非 pip 包）----
 # sam3 来自 checkout：/root/models/sam3ft/code/sam3-main
 # 运行时需 PYTHONPATH 指向该 checkout（sam3_lora 也在其中，非 pip 包）
+
+# ============================================================
+# 系统依赖（非 pip，供环境重建参考）
+# ============================================================
+# 操作系统：Ubuntu 22.04.5 LTS
+# NVIDIA 驱动：575.57.08（驱动最高支持 CUDA 12.9）
+# CUDA（torch 运行时）：12.8（torch 2.9.1+cu128）
+# cuDNN：9.10.2（版本号 91002）
+# gcc：11.4.0（triton focal-loss JIT 需要 C 编译器，apt install gcc libc6-dev）
+# 系统图形库（MediaPipe FaceLandmarker/ImageSegmenter 依赖，apt 安装）：
+#   libegl1   -> libEGL.so.1
+#   libgl1    -> libGL.so.1
+#   libgles2  -> libGLESv2.so.2
