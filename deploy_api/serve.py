@@ -37,7 +37,8 @@ def main():
                     help="色斑 纯 LoRA 插件（ckpt28, rank8/alpha16）")
     ap.add_argument("--face-landmarker-task", default=None,
                     help="MediaPipe FaceLandmarker .task 路径（dark_circles 眼周 ROI / 皱纹 ROI 用）")
-    ap.add_argument("--seg-model", default="/root/models/sam3ft/selfie_multiclass_256x256.tflite",
+    ap.add_argument("--seg-model",
+                    default=os.path.join(_BUNDLE_DIR, "selfie_multiclass_256x256.tflite"),
                     help="MediaPipe selfie 分割模型（皮肤/头发掩码，清皱纹头发误检；置空字符串则关闭）")
     ap.add_argument("--bpe",
                     default=os.path.join(_BUNDLE_DIR, "bpe_simple_vocab_16e6.txt.gz"))
