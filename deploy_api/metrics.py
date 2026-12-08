@@ -60,12 +60,16 @@ NOT_SUPPORTED = {
 
 def _face_area(lm, w, h):
     import cv2
+    if lm is None:
+        return float(w * h)  # 无脸：回退整图面积
     pts = (lm[FACE_OVAL] * np.array([w, h])).astype(np.int32)
     hull = cv2.convexHull(pts)
     return float(cv2.contourArea(hull))
 
 
 def _region_centroids(lm, w, h):
+    if lm is None:
+        return {}  # 无脸：无分区质心，_region_for 回退默认区
     cents = {}
     for name, idxs in REGION_LM.items():
         cents[name] = lm[idxs].mean(axis=0) * np.array([w, h])
@@ -143,6 +147,8 @@ def _clustering(boxes, w, h):
 def _symmetry(boxes, lm, w, h):
     if len(boxes) < 2:
         return "unilateral"
+    if lm is None:
+        return "unilateral"  # 无脸：无法分左右
     nose_x = float(lm[1][0] * w)
     left = sum(1 for b in boxes if (b[0] + b[2]) / 2 < nose_x)
     right = len(boxes) - left
@@ -301,6 +307,8 @@ def _eye_degrees(r, lm, w, h):
     """黑眼圈左右眼程度：按每眼检出框面积比粗分（占位阈值）。"""
     if not r or r.get("boxes") is None or len(r.get("boxes", [])) == 0:
         return "none", "none"
+    if lm is None:
+        return "none", "none"  # 无脸：无法分左右
     nose_x = float(lm[1][0] * w)
     left_area = right_area = 0.0
     for b in r["boxes"]:

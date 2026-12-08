@@ -471,6 +471,21 @@ def test_analyze_metric_not_supported():
     assert "subtypes" in bh["not_supported"] and "oxidation_degree" in bh["not_supported"]
 
 
+def test_analyze_metric_no_face():
+    """无脸（landmarks=None）时 metric 构建不崩（回归：_face_area 曾 lm[FACE_OVAL] 崩）。"""
+    c = make_client(segment_fn=_fake_metric_segment, wrinkle_segment_fn=_fake_metric_wrinkle,
+                    landmark_fn=lambda img: None)
+    r = c.post("/analyze", files={"file": ("skin.png", _METRIC_PNG, "image/png")},
+               data={"categories": "all"})
+    assert r.status_code == 200, r.text
+    results = r.json()["results"]
+    assert len(results) == 5
+    for rec in results:
+        assert rec["status"] in ("detected", "no_detection", "failed")
+        # 无脸时 total_area_ratio 用整图面积兜底，不因 lm=None 崩
+        assert rec["total_area_ratio"] is None or isinstance(rec["total_area_ratio"], (int, float))
+
+
 def test_filter_blackheads():
     from deploy_api.postprocess import filter_blackheads
     h, w = 1000, 800
