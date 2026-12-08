@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 安装依赖
+        run: pip install fastapi python-multipart pillow numpy httpx pytest opencv-python-headless
+
+      - name: 跑测试
+        run: python -m pytest deploy_api/tests/ -q
+
+      # 部署卫生检查：禁止硬编码绝对路径（防「搬走 bundle 就断」这类回归）
+      - name: 检查无硬编码绝对路径
+        run: |
+          if grep -rnE "/root/|/Users/|/home/" deploy_api --include="*.py"; then
+            echo "::error::部署 Python 代码里出现硬编码绝对路径（改用 _BUNDLE_DIR 拼接）"
+            exit 1
+          fi
+          if grep -rnE "/root/weights_bundle|/root/models/" deploy_api --include="*.sh"; then
+            echo "::error::部署 shell 脚本里出现硬编码 bundle/models 路径（改用 BASH_SOURCE 自定位）"
+            exit 1
+          fi
+          echo "✅ 无硬编码绝对路径"
