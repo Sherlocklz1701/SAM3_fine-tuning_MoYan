@@ -38,7 +38,7 @@ W = base + λ·(α/r)·(B·A) = base + λ·2.0·(B·A)
 
 | prompt | adapter | λ | 阈值 | 预处理/后处理 |
 | :--- | :--- | :--- | :--- | :--- |
-| `blackheads`（黑头）| blackheads | 1.0 | **0.55** | 鼻孔排除 + max_area/max_side 过滤 |
+| `blackheads`（黑头）| blackheads | 1.0 | **0.55** | 鼻孔掩码排除 + max_area/max_side 大框过滤（见下）|
 | `pustules`（脓疱）| blackheads | 1.0 | 0.65 | 同上 |
 | `whiteheads`（白头）| blackheads | 1.0 | 0.50 | 同上 |
 | `dark_circles`（黑眼圈）| dark_circles | 1.0 | **0.50** | 眼周 ROI + 眼球排除；无脸返回 422 提示 |
@@ -63,6 +63,9 @@ W = base + λ·(α/r)·(B·A) = base + λ·2.0·(B·A)
 - **互斥锁**：`_activate + forward` 段加 `threading.Lock`，防并发请求改权重踩踏；SAM3 链串行。
 - **缓存铁律**：严禁跨 adapter 复用 `backbone_out`（dc↔sp、与纯底座之间切换必须重跑 ViT）；仅同 adapter 同图多 prompt 才可浅拷贝复用。
 - **并行返回**：皱纹（CPU）与 SAM3 链（GPU）在 `/analyze` 内并行，真机约 2.17× 提速。
+- **黑头后处理**（`filter_blackheads`）：
+  1. **鼻孔掩码排除**：正脸用 MediaPipe 鼻部关键点（`129/358/49/279/48/278/64/294/1`）凸包 + dilate 生成鼻孔掩码，框中心落在掩码内或与掩码 IoU>0.30 则丢弃；无整脸（鼻部特写）时用经典 CV 兜底（selfie 皮肤掩码 + Lab L 暗洞检测 + 对称成对），皮肤掩码可靠时才起效，找不到则安全不剔。
+  2. **异常大框过滤**：`nose_width = ‖129−358‖`，`max_side = nose_width×0.4`、`max_area = nose_width²×0.08`，超限丢弃；无关键点回退 `max_side ≤ 短边×0.2`、`max_area ≤ 短边²×0.02`。
 - **有界队列**：FIFO，`DEPLOY_MAX_QUEUE`(默认 32) 满才拒、`DEPLOY_QUEUE_TIMEOUT`(默认 30s) 超时才 503。
 
 ### 端点
