@@ -4,6 +4,34 @@
 >
 > **方式 A**：单底座 `sam3.pt` + N 份纯 `lora_adapter_*.pth` 插件（不读任何 `model_only` 整包）。
 
+## 部署布局（bundle 自包含）
+
+**一句话**：`deploy_api` 能跑，靠的是**同目录下这些文件**——搬到哪都必须整包一起搬，不能只搬 `deploy_api/`。
+
+```
+<bundle>/
+├── deploy_api/                    # 部署代码（app/serve/segmenter/wrinkle/metrics/postprocess）
+│   ├── deploy/run.sh              # 常驻启动（自定位 ROOT + 自动加 sam3-main 到 PYTHONPATH）
+│   └── tests/
+├── sam3-main/                     # SAM3 源码 + LoRA 封装（segmenter 顶层 import 依赖）
+│   ├── sam3/                      #   `from sam3 import build_sam3_image_model`
+│   └── sam3_lora.py               #   `import sam3_lora`（apply_lora / extract_lora_adapter）
+├── sam3.pt                        # 底座（3.45GB）
+├── lora_adapter_r6_ep14.pth       # 黑头/白头/脓疱
+├── lora_adapter_dark_circles.pth  # 黑眼圈
+├── lora_adapter_speckle.pth       # 色斑
+├── bpe_simple_vocab_16e6.txt.gz
+├── face_landmarker.task           # 黑眼圈 ROI / 皱纹分区
+├── selfie_multiclass_256x256.tflite  # 皱纹皮肤掩码
+└── uly_env.yml + uly_pip_requirements.txt  # 环境 spec
+```
+
+**三条自包含铁律**（违反会「搬走就断」）：
+
+1. **同目录**：上述文件必须和 `deploy_api/` 同处一个 bundle 根，`deploy_api` 靠 `_BUNDLE_DIR`（自己上上级目录）定位它们。
+2. **无绝对路径**：代码禁写 `/root/...` `/Users/...`，一律 `_BUNDLE_DIR` 拼接（CI 有 grep 检查拦截）。
+3. **跨目录导入靠 sys.path 自定位**：`segmenter.py` 顶层 `import sam3_lora`，而 `sam3_lora.py` 在 `sam3-main/`（deploy_api 的兄弟目录，不在 deploy_api 内）——`segmenter.py` 开头把 `<bundle>/sam3-main` 塞进 `sys.path`，所以**直接 `python -m deploy_api.serve` 也能 import**，不需要手动设 PYTHONPATH。
+
 ## 权重清单（bundle 布局）
 
 | 用途 | bundle 内文件名 | 远端真实源路径 | sha256 |
@@ -20,9 +48,11 @@
 ## 1. 上传代码
 
 ```bash
-# 本地
-scp -r deploy_api 4090:/root/weights_bundle/
+# 本地（deploy_api 与 sam3-main 同仓库，git clone 即得；或整体 scp）
+scp -r deploy_api sam3-main 4090:/root/weights_bundle/
 ```
+
+> `sam3-main/`（SAM3 源码 + `sam3_lora.py`）与 `deploy_api/` 同仓库、必须同放 bundle 根（见上方「部署布局」）；权重见权重清单表。
 
 ## 2. 安装 HTTP 依赖（一次性）
 
@@ -46,14 +76,8 @@ chmod 600 /root/weights_bundle/deploy_api/.env'
 ## 4. 冒烟（先手动跑，验证模型能加载）
 
 ```bash
-ssh -t 4090 'cd /root/weights_bundle && DEPLOY_API_KEY=smoke /root/miniconda3/envs/uly/bin/python -m deploy_api.serve \
-  --host 127.0.0.1 --port 8000 \
-  --base /root/models/sam3/sam3.pt \
-  --adapter-blackheads /root/models/sam3ft/adapters/blackheads_r6_ep14/lora_adapter_r6_ep14.pth \
-  --adapter-dark-circles /root/models/sam3ft/adapters/deploy_ckpt23_ckpt28/lora_adapter_dark_circles.pth \
-  --adapter-speckle /root/models/sam3ft/adapters/deploy_ckpt23_ckpt28/lora_adapter_speckle.pth \
-  --bpe /root/models/sam3ft/code/sam3-main/sam3/assets/bpe_simple_vocab_16e6.txt.gz \
-  --face-landmarker-task /root/models/sam3ft/face_landmarker.task'
+# 所有权重默认都指向 bundle 内（_BUNDLE_DIR），直接跑、无需传任何 flag
+ssh -t 4090 'cd /root/weights_bundle && DEPLOY_API_KEY=smoke /root/miniconda3/envs/uly/bin/python -m deploy_api.serve --host 127.0.0.1 --port 8000'
 ```
 
 另开终端：
