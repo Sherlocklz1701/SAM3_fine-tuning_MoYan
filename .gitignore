@@ -23,6 +23,7 @@ evidence/
 # 内部 agent 协作 / 实验记录（不进公开 repo）
 AGENTS.md
 SOUL.md
+CODING_STANDARDS.md
 EVALUATION.md
 EXPERIMENT.md
 REPORT_POLICY.md
