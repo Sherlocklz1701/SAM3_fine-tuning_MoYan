@@ -473,7 +473,11 @@ def test_analyze_metric_not_supported():
 
 def test_analyze_metric_no_face():
     """无脸（landmarks=None）时 metric 构建不崩（回归：_face_area 曾 lm[FACE_OVAL] 崩）。"""
-    c = make_client(segment_fn=_fake_metric_segment, wrinkle_segment_fn=_fake_metric_wrinkle,
+    def seg_no_face(image, prompt, conf):
+        if prompt == "dark_circles":
+            return {"status": "no_face"}  # 无脸 → 黑眼圈返回 no_face
+        return _fake_metric_segment(image, prompt, conf)
+    c = make_client(segment_fn=seg_no_face, wrinkle_segment_fn=_fake_metric_wrinkle,
                     landmark_fn=lambda img: None)
     r = c.post("/analyze", files={"file": ("skin.png", _METRIC_PNG, "image/png")},
                data={"categories": "all"})
