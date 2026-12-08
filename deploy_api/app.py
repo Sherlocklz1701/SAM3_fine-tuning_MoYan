@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw
 from starlette.concurrency import run_in_threadpool
 
 from .lam_policy import is_wrinkle, lambda_for_prompt, lambda_reason, threshold_for_prompt
-from .postprocess import filter_speckle_redness
+from .postprocess import filter_speckle_redness, filter_blackheads
 from .metrics import build_metric_records, MODEL_VERSION
 
 DEFAULT_MAX_BYTES = 20 * 1024 * 1024
@@ -159,7 +159,8 @@ def _caveat(prompt: str) -> str:
     return caveat
 
 
-def _finalize_sam3_result(img, prompt, conf_val, result, name, overlay_max_edge, overlay_quality):
+def _finalize_sam3_result(img, prompt, conf_val, result, name, overlay_max_edge, overlay_quality,
+                          landmarks=None, skin_mask=None):
     """把 SAM3 segment_fn 原始结果处理成 /segment 响应结构；no_face 返回状态 dict。"""
     if result.get("status") == "no_face":
         return {"status": "no_face",
@@ -168,6 +169,11 @@ def _finalize_sam3_result(img, prompt, conf_val, result, name, overlay_max_edge,
     scores = np.asarray(result["scores"], dtype=np.float32)
     masks = np.asarray(result["masks"], dtype=np.uint8)
     sel = [i for i in range(len(scores)) if scores[i] >= conf_val]
+    blackhead_stats = None
+    if prompt == "blackheads" and sel and (landmarks is not None or skin_mask is not None):
+        kept, blackhead_stats = filter_blackheads(
+            np.asarray(img), boxes[sel], scores[sel], masks[sel], landmarks, skin_mask)
+        sel = [sel[i] for i in kept]
     cielab_stats = None
     if prompt == "speckle" and sel:
         try:
@@ -198,6 +204,7 @@ def _finalize_sam3_result(img, prompt, conf_val, result, name, overlay_max_edge,
         "size": [w, h],
         "n_ge_conf": len(sel),
         "cielab": cielab_stats,
+        "blackhead_filter": blackhead_stats,
         "boxes": sel_boxes,
         "scores": sel_scores,
         "overlay_b64": overlay_b64,
@@ -236,12 +243,17 @@ _SAM3_STAGE_ORDER = {"blackheads": 0, "pustules": 0, "whiteheads": 0,
 
 
 def _analyze_sync(img, categories, segment_fn, wrinkle_segment_fn, name,
-                  overlay_max_edge, overlay_quality, queue=None, queue_timeout=DEFAULT_QUEUE_TIMEOUT):
+                  overlay_max_edge, overlay_quality, queue=None,
+                  queue_timeout=DEFAULT_QUEUE_TIMEOUT, landmark_fn=None,
+                  skin_mask_fn=None):
     """SAM3 链（顺序，走共享准入队列）+ 皱纹（CPU 并行）；汇合各类结果。"""
     from concurrent.futures import ThreadPoolExecutor
     sam3_cats = [c for c in categories if not is_wrinkle(c)]
     sam3_cats = sorted(sam3_cats, key=lambda c: _SAM3_STAGE_ORDER.get(c, 3))
     wrinkle_cats = [c for c in categories if is_wrinkle(c)]
+
+    lm = landmark_fn(img) if (landmark_fn is not None and "blackheads" in sam3_cats) else None
+    skin = skin_mask_fn(img) if (lm is None and skin_mask_fn is not None and "blackheads" in sam3_cats) else None
 
     sam3_results = {}
     wrinkle_results = {}
@@ -260,8 +272,10 @@ def _analyze_sync(img, categories, segment_fn, wrinkle_segment_fn, name,
             for c in sam3_cats:
                 conf = threshold_for_prompt(c)
                 raw = segment_fn(img, c, conf)
-                sam3_results[c] = _finalize_sam3_result(img, c, conf, raw, name,
-                                                        overlay_max_edge, overlay_quality)
+                sam3_results[c] = _finalize_sam3_result(
+                    img, c, conf, raw, name, overlay_max_edge, overlay_quality,
+                    lm if c == "blackheads" else None,
+                    skin if c == "blackheads" else None)
         finally:
             if acquired:
                 queue.release()
@@ -286,11 +300,13 @@ def _analyze_sync(img, categories, segment_fn, wrinkle_segment_fn, name,
 
 
 def _analyze_metric_sync(img, segment_fn, wrinkle_segment_fn, landmark_fn,
-                         queue=None, queue_timeout=DEFAULT_QUEUE_TIMEOUT):
+                         queue=None, queue_timeout=DEFAULT_QUEUE_TIMEOUT,
+                         skin_mask_fn=None):
     """采集 5 项 metric 的原始检测结果，转成 metric record 列表。"""
     from concurrent.futures import ThreadPoolExecutor
     w, h = img.size
     lm = landmark_fn(img) if landmark_fn is not None else None
+    skin = skin_mask_fn(img) if (lm is None and skin_mask_fn is not None) else None
 
     raw = {}
 
@@ -317,6 +333,13 @@ def _analyze_metric_sync(img, segment_fn, wrinkle_segment_fn, landmark_fn,
                     sel = [sel[i] for i in kept]
                     raw[key] = {"boxes": r["boxes"][sel], "scores": r["scores"][sel],
                                 "masks": r["masks"][sel], "cielab": stats}
+                elif prompt == "blackheads" and sel and (lm is not None or skin is not None):
+                    kept, bh_stats = filter_blackheads(
+                        np.asarray(img), r["boxes"][sel], r["scores"][sel], r["masks"][sel],
+                        lm, skin)
+                    sel = [sel[i] for i in kept]
+                    raw[key] = {"boxes": r["boxes"][sel], "scores": r["scores"][sel],
+                                "masks": r["masks"][sel], "blackhead_filter": bh_stats}
                 else:
                     raw[key] = {"boxes": r["boxes"][sel], "scores": r["scores"][sel],
                                 "masks": r["masks"][sel]}
@@ -343,6 +366,7 @@ def _analyze_metric_sync(img, segment_fn, wrinkle_segment_fn, landmark_fn,
 
 def create_app(segment_fn: Callable, *, wrinkle_segment_fn: Optional[Callable] = None,
                landmark_fn: Optional[Callable] = None,
+               skin_mask_fn: Optional[Callable] = None,
                api_key: Optional[str] = None,
                max_bytes: int = DEFAULT_MAX_BYTES,
                overlay_max_edge: int = DEFAULT_OVERLAY_MAX_EDGE,
@@ -417,9 +441,15 @@ def create_app(segment_fn: Callable, *, wrinkle_segment_fn: Optional[Callable] =
         if result.get("status") == "no_face":
             raise HTTPException(status_code=422,
                                 detail=result.get("detail", "未检测到清晰眼部，请正对镜头"))
+        lm = None
+        skin = None
+        if prompt == "blackheads" and landmark_fn is not None:
+            lm = await run_in_threadpool(landmark_fn, img)
+            if lm is None and skin_mask_fn is not None:
+                skin = await run_in_threadpool(skin_mask_fn, img)
         return _finalize_sam3_result(img, prompt, conf_val, result,
                                      file.filename or "image",
-                                     overlay_max_edge, overlay_quality)
+                                     overlay_max_edge, overlay_quality, lm, skin)
 
     @app.post("/analyze")
     async def analyze(request: Request,
@@ -452,12 +482,12 @@ def create_app(segment_fn: Callable, *, wrinkle_segment_fn: Optional[Callable] =
             results = await run_in_threadpool(
                 _analyze_sync, img, cats, segment_fn, wrinkle_segment_fn,
                 file.filename or "image", overlay_max_edge, overlay_quality,
-                queue, queue_timeout)
+                queue, queue_timeout, landmark_fn, skin_mask_fn)
             return {"results": results}
         # metric 结构（主输出）
         records = await run_in_threadpool(
             _analyze_metric_sync, img, segment_fn, wrinkle_segment_fn, landmark_fn,
-            queue, queue_timeout)
+            queue, queue_timeout, skin_mask_fn)
         return {"model_version": MODEL_VERSION, "results": records}
 
     return app

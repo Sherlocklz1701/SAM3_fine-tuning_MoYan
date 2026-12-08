@@ -130,3 +130,186 @@ def filter_speckle_redness(image_rgb, boxes, scores=None, masks=None):
             kept.append(i)
 
     return kept, stats
+
+
+# ---- 黑头后处理（spec §5.1.2）：鼻孔掩码排除 + max_area/max_side 大框过滤 ----
+NOSTRIL_LM = [129, 358, 49, 279, 48, 278, 64, 294, 1]   # 鼻翼/鼻孔/鼻翼沟/鼻尖
+NOSTRIL_DILATE_RATIO = 0.05   # 鼻孔掩码膨胀：max(2, nose_width*0.05)
+NOSTRIL_IOU_THRESH = 0.30     # 框与鼻孔掩码 IoU 阈值
+K_SIDE = 0.4                  # max_side = nose_width * K_SIDE（占位，待业务侧定）
+K_AREA = 0.08                 # max_area = nose_width² * K_AREA（占位，待业务侧定）
+FALLBACK_SIDE_RATIO = 0.2     # 无关键点回退：max_side ≤ 短边×0.2
+FALLBACK_AREA_RATIO = 0.02    # 无关键点回退：max_area ≤ 短边²×0.02
+
+# ---- 经典 CV 鼻孔检测（无整脸关键点兜底，补鼻部特写场景）----
+NOSTRIL_DARK_PERCENTILE = 20   # 皮肤区域内 Lab L 低于该分位 → 暗区候选
+NOSTRIL_ASPECT_MIN = 0.5       # 椭圆洞宽高比下限
+NOSTRIL_ASPECT_MAX = 2.0       # 椭圆洞宽高比上限
+NOSTRIL_SOLIDITY_MIN = 0.6     # 轮廓 solidity（面积/凸包面积）下限
+NOSTRIL_AREA_MIN_RATIO = 0.0002  # 相对皮肤面积下限
+NOSTRIL_AREA_MAX_RATIO = 0.02    # 相对皮肤面积上限
+NOSTRIL_DILATE_RATIO = 0.15    # 鼻孔掩码膨胀：max(3, 鼻孔宽×0.15)
+
+
+def detect_nostrils_cv(image_rgb, skin_mask):
+    """经典 CV 鼻孔检测：皮肤区域 Lab L 暗洞 + 椭圆形状过滤 + 对称成对。
+
+    Args:
+        image_rgb: np.ndarray (H,W,3) uint8 RGB
+        skin_mask: np.ndarray (H,W) bool，selfie 分割 face-skin（skin_prob>0.45）
+
+    Returns:
+        nostril_mask: np.ndarray (H,W) bool；未找到对称双洞返回 None
+    """
+    import cv2
+    h, w = image_rgb.shape[:2]
+    if skin_mask is None or not np.asarray(skin_mask).any():
+        return None
+    skin = np.asarray(skin_mask, dtype=bool)
+
+    lab = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2LAB)
+    L = lab[:, :, 0].astype(np.float32)  # 0~255
+    dark_th = float(np.percentile(L[skin], NOSTRIL_DARK_PERCENTILE))
+    dark = (L < dark_th) & skin
+    if dark.sum() < 20:
+        return None
+
+    contours, _ = cv2.findContours(dark.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    skin_area = float(skin.sum())
+    cands = []
+    for c in contours:
+        area = cv2.contourArea(c)
+        if area < NOSTRIL_AREA_MIN_RATIO * skin_area or area > NOSTRIL_AREA_MAX_RATIO * skin_area:
+            continue
+        hull = cv2.convexHull(c)
+        solidity = area / max(cv2.contourArea(hull), 1.0)
+        if solidity < NOSTRIL_SOLIDITY_MIN:
+            continue
+        x, y, cw, ch = cv2.boundingRect(c)
+        aspect = cw / max(ch, 1.0)
+        if aspect < NOSTRIL_ASPECT_MIN or aspect > NOSTRIL_ASPECT_MAX:
+            continue
+        m = cv2.moments(c)
+        cx = m["m10"] / m["m00"] if m["m00"] > 0 else x + cw / 2
+        cy = m["m01"] / m["m00"] if m["m00"] > 0 else y + ch / 2
+        cands.append({"cx": cx, "cy": cy, "area": area, "w": cw, "h": ch, "contour": c})
+
+    if len(cands) < 2:
+        return None
+
+    best = None
+    best_score = np.inf
+    for i in range(len(cands)):
+        for j in range(i + 1, len(cands)):
+            a, b = cands[i], cands[j]
+            dx = abs(a["cx"] - b["cx"])
+            avg_w = (a["w"] + b["w"]) / 2
+            if dx < 0.5 * avg_w:          # 水平要分开（中间鼻梁）
+                continue
+            dy = abs(a["cy"] - b["cy"])
+            if dy > 0.5 * max(a["h"], b["h"]):   # y 接近
+                continue
+            ar = a["area"] / max(b["area"], 1.0)
+            if ar < 0.4 or ar > 2.5:       # 尺寸接近
+                continue
+            score = dy / max(avg_w, 1.0) + abs(np.log(ar))
+            if score < best_score:
+                best_score = score
+                best = (a, b)
+
+    if best is None:
+        return None
+    a, b = best
+    m = np.zeros((h, w), dtype=np.uint8)
+    cv2.drawContours(m, [a["contour"], b["contour"]], -1, 255, -1)
+    # 两洞凸包 + 轻微 dilate
+    ys, xs = np.where(m > 0)
+    hull = cv2.convexHull(np.column_stack([xs, ys]))
+    cv2.fillPoly(m, [hull], 255)
+    nostril_w = float(max(a["w"], b["w"]))
+    d = max(3, int(nostril_w * NOSTRIL_DILATE_RATIO))
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (d * 2 + 1, d * 2 + 1))
+    return (cv2.dilate(m, k) > 0)
+
+
+def filter_blackheads(image_rgb, boxes, scores=None, masks=None, landmarks=None, skin_mask=None):
+    """黑头候选后处理：剔除鼻孔暗洞误检 + 异常大框。
+
+    Args:
+        image_rgb: np.ndarray (H,W,3) uint8 RGB
+        boxes: np.ndarray (N,4) float xyxy 像素
+        scores: 可选 np.ndarray (N,)
+        masks: 可选 np.ndarray (N,H,W) uint8
+        landmarks: 可选 np.ndarray (478,2)，归一化 0~1 或像素；有则用 MediaPipe 鼻部关键点
+        skin_mask: 可选 np.ndarray (H,W) bool，selfie 分割 face-skin；landmarks 为 None 时用
+                   detect_nostrils_cv 兜底
+
+    Returns:
+        kept: list[int] 保留索引
+        stats: list[dict] 每框决策（nostril / large_box / kept）
+    """
+    import cv2
+    boxes = np.asarray(boxes, dtype=np.float32)
+    if len(boxes) == 0:
+        return [], []
+    h, w = image_rgb.shape[:2]
+
+    nostril_mask = None
+    nose_width = None
+    if landmarks is not None and len(np.asarray(landmarks)) >= 478:
+        lm = np.asarray(landmarks, dtype=np.float32).reshape(-1, 2)
+        if lm.max() <= 1.0:
+            lm = lm * np.array([w, h], dtype=np.float32)
+        nose_width = float(np.linalg.norm(lm[129] - lm[358]))
+        pts = lm[NOSTRIL_LM].astype(np.int32)
+        m = np.zeros((h, w), dtype=np.uint8)
+        cv2.fillPoly(m, [cv2.convexHull(pts)], 255)
+        d = max(2, int(nose_width * NOSTRIL_DILATE_RATIO))
+        k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (d * 2 + 1, d * 2 + 1))
+        nostril_mask = (cv2.dilate(m, k) > 0)
+    elif skin_mask is not None:
+        nostril_mask = detect_nostrils_cv(image_rgb, skin_mask)
+
+    if nose_width is not None:
+        max_side = nose_width * K_SIDE
+        max_area = nose_width * nose_width * K_AREA
+    else:
+        short = float(min(h, w))
+        max_side = short * FALLBACK_SIDE_RATIO
+        max_area = short * short * FALLBACK_AREA_RATIO
+
+    kept, stats = [], []
+    for i, b in enumerate(boxes):
+        x1, y1, x2, y2 = float(b[0]), float(b[1]), float(b[2]), float(b[3])
+        bw, bh = max(x2 - x1, 1.0), max(y2 - y1, 1.0)
+        area = bw * bh
+        cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+
+        # 1. 鼻孔排除：中心点在掩码内 或 IoU 较大
+        if nostril_mask is not None:
+            cx_i = int(np.clip(cx, 0, w - 1)); cy_i = int(np.clip(cy, 0, h - 1))
+            center_in = bool(nostril_mask[cy_i, cx_i])
+            bx1 = int(np.clip(x1, 0, w - 1)); by1 = int(np.clip(y1, 0, h - 1))
+            bx2 = int(np.clip(x2, 0, w)); by2 = int(np.clip(y2, 0, h))
+            box_region = np.zeros((h, w), dtype=bool)
+            box_region[by1:by2, bx1:bx2] = True
+            inter = float((box_region & nostril_mask).sum())
+            union = float((box_region | nostril_mask).sum())
+            iou = inter / max(union, 1.0)
+            if center_in or iou > NOSTRIL_IOU_THRESH:
+                stats.append({"index": int(i), "decision": "removed",
+                              "reason": "nostril", "center_in": center_in, "iou": round(iou, 3)})
+                continue
+
+        # 2. 大框过滤
+        side = max(bw, bh)
+        if side > max_side or area > max_area:
+            stats.append({"index": int(i), "decision": "removed", "reason": "large_box",
+                          "side": round(side, 1), "max_side": round(max_side, 1),
+                          "area": round(area, 1), "max_area": round(max_area, 1)})
+            continue
+
+        stats.append({"index": int(i), "decision": "kept", "reason": "ok"})
+        kept.append(int(i))
+
+    return kept, stats

@@ -407,6 +407,12 @@ def _fake_landmarks(image):
     for i in range(478):
         ang = i / 478.0 * 2 * np.pi
         lm[i] = [0.5 + 0.25 * np.cos(ang), 0.5 + 0.35 * np.sin(ang)]
+    # 鼻部关键点给合理位置（鼻翼 129/358 水平分开）
+    lm[129] = [0.42, 0.60]; lm[358] = [0.58, 0.60]
+    lm[49] = [0.47, 0.62]; lm[279] = [0.53, 0.62]
+    lm[48] = [0.44, 0.58]; lm[278] = [0.56, 0.58]
+    lm[64] = [0.46, 0.64]; lm[294] = [0.54, 0.64]
+    lm[1] = [0.50, 0.55]
     return lm
 
 
@@ -428,10 +434,13 @@ def _fake_metric_wrinkle(image, prompt):
             "zone_curves": {"forehead": 2, "crow_R": 1, "crow_L": 1, "nasolabial_L": 2}}
 
 
+_METRIC_PNG = make_png_bytes(1000, 800)
+
+
 def test_analyze_metric_structure():
     c = make_client(segment_fn=_fake_metric_segment, wrinkle_segment_fn=_fake_metric_wrinkle,
                     landmark_fn=_fake_landmarks)
-    r = c.post("/analyze", files={"file": ("skin.png", PNG_BYTES, "image/png")},
+    r = c.post("/analyze", files={"file": ("skin.png", _METRIC_PNG, "image/png")},
                data={"categories": "all"})
     assert r.status_code == 200
     body = r.json()
@@ -451,7 +460,7 @@ def test_analyze_metric_structure():
 def test_analyze_metric_not_supported():
     c = make_client(segment_fn=_fake_metric_segment, wrinkle_segment_fn=_fake_metric_wrinkle,
                     landmark_fn=_fake_landmarks)
-    r = c.post("/analyze", files={"file": ("skin.png", PNG_BYTES, "image/png")},
+    r = c.post("/analyze", files={"file": ("skin.png", _METRIC_PNG, "image/png")},
                data={"categories": "all"})
     body = r.json()
     for rec in body["results"]:
@@ -460,3 +469,44 @@ def test_analyze_metric_not_supported():
     bh = body["results"][0]
     assert bh["subtypes"] is None and bh["oxidation_degree"] is None
     assert "subtypes" in bh["not_supported"] and "oxidation_degree" in bh["not_supported"]
+
+
+def test_filter_blackheads():
+    from deploy_api.postprocess import filter_blackheads
+    h, w = 1000, 800
+    img = np.full((h, w, 3), 200, np.uint8)
+    lm = np.zeros((478, 2), np.float32)
+    lm[129] = [0.42, 0.60]; lm[358] = [0.58, 0.60]
+    lm[49] = [0.47, 0.62]; lm[279] = [0.53, 0.62]
+    lm[48] = [0.44, 0.58]; lm[278] = [0.56, 0.58]
+    lm[64] = [0.46, 0.64]; lm[294] = [0.54, 0.64]
+    lm[1] = [0.50, 0.55]
+    # 鼻孔内（鼻尖/鼻翼附近）、大框、小框
+    boxes = np.array([
+        [380, 560, 420, 620],   # 鼻孔内 → nostril
+        [100, 100, 700, 700],   # 大框 → large_box
+        [100, 100, 110, 110],   # 小框 → kept
+    ], np.float32)
+    kept, stats = filter_blackheads(img, boxes, None, None, lm)
+    reasons = {s["index"]: s["reason"] for s in stats}
+    assert kept == [2]
+    assert reasons[0] == "nostril"
+    assert reasons[1] == "large_box"
+    assert reasons[2] == "ok"
+
+
+def test_detect_nostrils_cv():
+    import cv2
+    from deploy_api.postprocess import detect_nostrils_cv, filter_blackheads
+    h, w = 200, 200
+    img = np.full((h, w, 3), (200, 160, 140), np.uint8)  # 皮肤色
+    cv2.ellipse(img, (80, 100), (12, 9), 0, 0, 360, (60, 50, 45), -1)   # 左鼻孔
+    cv2.ellipse(img, (120, 100), (12, 9), 0, 0, 360, (60, 50, 45), -1)  # 右鼻孔
+    skin = np.ones((h, w), bool)
+    nostril_mask = detect_nostrils_cv(img, skin)
+    assert nostril_mask is not None
+    assert bool(nostril_mask[100, 80]) and bool(nostril_mask[100, 120])
+    boxes = np.array([[75, 95, 85, 105], [40, 40, 60, 60]], np.float32)  # 洞内 + 保留
+    kept, stats = filter_blackheads(img, boxes, None, None, None, skin)
+    assert kept == [1]
+    assert stats[0]["reason"] == "nostril"

@@ -71,8 +71,9 @@ def main():
     # 皱纹 Stage 5：纯 CV 多尺度方向性 Hessian 谷线（无模型、CPU）
     wrinkle_segment_fn = None
     landmark_fn = None
+    skin_mask_fn = None
     if args.face_landmarker_task and os.path.exists(args.face_landmarker_task):
-        from .wrinkle import WrinkleSegmenter
+        from .wrinkle import WrinkleSegmenter, get_mediapipe_skin_and_hair_masks
         wrinkle = WrinkleSegmenter(
             face_landmarker_task=args.face_landmarker_task,
             device=args.device, sensitivity=args.wrinkle_sensitivity,
@@ -92,8 +93,17 @@ def main():
                 return None
             return lm / _np.array([w, h], dtype=_np.float32)  # 归一化 0~1
 
+        def skin_mask_fn(image):
+            if wrinkle._image_segmenter is None:
+                return None
+            bgr = _np.asarray(image.convert("RGB"))[:, :, ::-1]
+            face_skin, _ = get_mediapipe_skin_and_hair_masks(
+                bgr, wrinkle._image_segmenter, 100.0)
+            return face_skin
+
     app = create_app(seg.segment, wrinkle_segment_fn=wrinkle_segment_fn,
                      landmark_fn=landmark_fn if wrinkle_segment_fn else None,
+                     skin_mask_fn=skin_mask_fn if wrinkle_segment_fn else None,
                      api_key=api_key, max_bytes=max_bytes,
                      overlay_max_edge=overlay_max_edge,
                      overlay_quality=overlay_quality,
