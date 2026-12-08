@@ -324,7 +324,7 @@ def _analyze_metric_sync(img, segment_fn, wrinkle_segment_fn, landmark_fn,
                 conf = threshold_for_prompt(prompt)
                 r = segment_fn(img, prompt, conf)
                 if r.get("status") == "no_face":
-                    raw[key] = None
+                    raw[key] = {"no_face": True}
                     continue
                 sel = [i for i in range(len(r["scores"])) if r["scores"][i] >= conf]
                 if prompt == "speckle" and sel:

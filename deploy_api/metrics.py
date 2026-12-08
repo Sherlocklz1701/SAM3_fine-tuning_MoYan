@@ -266,9 +266,11 @@ def build_metric_records(img, raw, lm, w, h):
 
     for metric in ["blackhead", "wrinkle", "speckle", "acne", "black_rim_of_eye"]:
         r = raw.get(metric)
-        if r is None:
+        no_face = isinstance(r, dict) and bool(r.get("no_face"))
+        if r is None or no_face:
             recs.append({
                 "photo_index": 0, "metric": metric, "status": "failed",
+                "detail": "未检测到清晰眼部，请正对镜头" if no_face else None,
                 "count": None, "total_area_ratio": None, "regions": None,
                 "severity_grade": None, "detections": None, "overlay_b64": None,
                 "avg_size": None, "max_size_ratio": None, "subtypes": None,

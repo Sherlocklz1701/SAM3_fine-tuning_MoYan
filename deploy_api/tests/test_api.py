@@ -484,6 +484,11 @@ def test_analyze_metric_no_face():
         assert rec["status"] in ("detected", "no_detection", "failed")
         # 无脸时 total_area_ratio 用整图面积兜底，不因 lm=None 崩
         assert rec["total_area_ratio"] is None or isinstance(rec["total_area_ratio"], (int, float))
+    # 黑眼圈无脸 → failed + 友好提示
+    eye = results[4]
+    assert eye["metric"] == "black_rim_of_eye"
+    assert eye["status"] == "failed"
+    assert eye["detail"] == "未检测到清晰眼部，请正对镜头"
 
 
 def test_filter_blackheads():
