@@ -1,40 +1,18 @@
-# ============================================================
-# 环境依赖（含版本号，供 4090 推理机重建环境参考）
-# conda 环境：uly（python 3.12.16）
-#
-# 本文件是「关键直依赖」摘要；完整环境（全部 ~200 个包 + 版本）
-# 见同目录下两个文件（重建环境用这两个）：
-#   uly_env.yml                # conda 环境完整 spec（`conda env create -f uly_env.yml`）
-#   uly_pip_requirements.txt   # pip 完整依赖清单（`pip install -r uly_pip_requirements.txt`）
-# ============================================================
+fastapi
+uvicorn[standard]
+python-multipart
+pillow
+numpy
+scipy
+scikit-image
+opencv-python
+mediapipe
 
-# ---- Python 包（pip 安装）----
-fastapi==0.165.0
-uvicorn[standard]==0.54.0
-python-multipart==0.0.34
-pillow==13.0.0
-numpy==2.5.4
-scipy==1.17.1
-scikit-image==0.26.0
-opencv-python==5.1.0
-mediapipe==1.2.3
-
-# ---- 深度学习（conda 安装，需 pytorch cu128 索引）----
-# torch==2.9.1+cu128
-
-# ---- SAM3（editable，非 pip 包）----
-# sam3 来自 checkout：/root/models/sam3ft/code/sam3-main
-# 运行时需 PYTHONPATH 指向该 checkout（sam3_lora 也在其中，非 pip 包）
-
-# ============================================================
-# 系统依赖（非 pip，供环境重建参考）
-# ============================================================
-# 操作系统：Ubuntu 22.04.5 LTS
-# NVIDIA 驱动：575.57.08（驱动最高支持 CUDA 12.9）
-# CUDA（torch 运行时）：12.8（torch 2.9.1+cu128）
-# cuDNN：9.10.2（版本号 91002）
-# gcc：11.4.0（triton focal-loss JIT 需要 C 编译器，apt install gcc libc6-dev）
-# 系统图形库（MediaPipe FaceLandmarker/ImageSegmenter 依赖，apt 安装）：
-#   libegl1   -> libEGL.so.1
-#   libgl1    -> libGL.so.1
-#   libgles2  -> libGLESv2.so.2
+# 仅推理机（4090，已装于 /root/miniconda3/envs/uly）；从零装见 deploy/install.sh 与 deploy/DEPLOY.md「从零装环境」。
+# 以下为 sam3 传递依赖 + torch/torchvision 的固定版本（install.sh 会按正确顺序装，torch 必须最后装）：
+# torch==2.9.1+cu128          # 必须 pin 死 + 最后装（否则被 sam3 依赖链顶到 2.15 导致 cuda 不可用）
+# torchvision==0.24.1+cu128   # 匹配 torch 2.9.1；sam3 decoder 要 torchvision.ops.roi_align
+# timm tqdm ftfy==6.1.1 regex iopath huggingface_hub hydra-core omegaconf einops fvcore fairscale yacs
+# pycocotools psutil          # sam3 coco_json_loaders / video_predictor import
+# setuptools<81               # 提供 pkg_resources（py3.12 venv 不内置、新版 setuptools 已移除）
+# pandas numba decord python-rapidjson submitit tensorboard torchmetrics zstandard

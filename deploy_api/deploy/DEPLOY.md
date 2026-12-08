@@ -62,6 +62,21 @@ ssh 4090 '/root/miniconda3/envs/uly/bin/pip install fastapi "uvicorn[standard]" 
 
 CV 依赖（scipy / scikit-image / opencv-python / mediapipe）已在 4090 的 uly 环境，无需重装。
 
+## 2b. 从零装环境（干净 venv，不依赖 uly）
+
+> 一键脚本见 [`deploy/install.sh`](install.sh)，正确顺序（torch 必须最后装 + pin 死）。已验证可起 API 跑全端点。
+
+```bash
+bash deploy_api/deploy/install.sh /root/uly_test_venv /root/miniconda3/envs/uly/bin/python
+```
+
+关键点（踩过的坑）：
+1. **别 `pip install -e sam3`**：会拉 `torchvision→torch 2.15`（CUDA 13.2，驱动太老 cuda=False）。sam3 传递依赖手动列：`timm tqdm ftfy==6.1.1 regex iopath huggingface_hub hydra-core omegaconf einops fvcore fairscale yacs pycocotools psutil 'setuptools<81' pandas numba decord python-rapidjson submitit tensorboard torchmetrics zstandard`。
+2. **torch 最后装 + pin 死**：`torch==2.9.1+cu128`（覆盖上面 timm/fvcore 拉上来的 2.15）。
+3. **torchvision 别卸**：`sam3/model/decoder.py` 要 `torchvision.ops.roi_align`，装 `torchvision==0.24.1+cu128`（匹配 torch 2.9.1）。
+4. **setuptools<81**：`sam3/model_builder.py` 要 `pkg_resources`，py3.12 venv 不内置、setuptools>=81 已移除它。
+5. sam3/sam3_lora 靠 `segmenter.py` 的 sys.path 自定位（`<bundle>/sam3-main`），需 `ln -s` 到真实源码；**不 `pip install -e sam3`**。
+
 ## 3. 配置密钥
 
 ```bash
