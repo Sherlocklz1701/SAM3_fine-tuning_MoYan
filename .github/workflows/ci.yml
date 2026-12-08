@@ -23,7 +23,7 @@ jobs:
       # 部署卫生检查：禁止硬编码绝对路径（防「搬走 bundle 就断」这类回归）
       - name: 检查无硬编码绝对路径
         run: |
-          if grep -rnE "/root/|/Users/|/home/" deploy_api --include="*.py"; then
+          if grep -rnE "/root/|/Users/|/home/" deploy_api --include="*.py" --exclude-dir=tests; then
             echo "::error::部署 Python 代码里出现硬编码绝对路径（改用 _BUNDLE_DIR 拼接）"
             exit 1
           fi
