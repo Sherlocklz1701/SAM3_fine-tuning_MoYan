@@ -26,7 +26,15 @@ prompt 的浅拷贝复用”优化（性能优化非正确性要求，此处留�
 只在装有 sam3 + torch(cuda) 的推理机（4090）上导入本模块。
 """
 import os
+import sys
 import threading
+
+# 自定位 sam3-main 源码（sam3 包 + sam3_lora.py）到 sys.path，不依赖 PYTHONPATH：
+# 本文件位于 <bundle>/deploy_api/segmenter.py，sam3-main 在 <bundle>/sam3-main。
+# 这样直接 `python -m deploy_api.serve` 也能 import sam3_lora / from sam3 import ...
+_SAM3_MAIN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sam3-main")
+if os.path.isdir(_SAM3_MAIN) and _SAM3_MAIN not in sys.path:
+    sys.path.insert(0, _SAM3_MAIN)
 
 import numpy as np
 
