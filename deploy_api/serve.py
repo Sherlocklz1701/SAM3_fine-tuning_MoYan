@@ -31,11 +31,14 @@ def main():
     ap.add_argument("--adapter-blackheads",
                     default=os.path.join(_BUNDLE_DIR, "lora_adapter_r6_ep14.pth"),
                     help="黑头/白头/脓疱 纯 LoRA 插件（r6 ep14, rank16/alpha32）")
-    ap.add_argument("--adapter-dark-circles", default=None,
+    ap.add_argument("--adapter-dark-circles",
+                    default=os.path.join(_BUNDLE_DIR, "lora_adapter_dark_circles.pth"),
                     help="黑眼圈 纯 LoRA 插件（ckpt23, rank8/alpha16）")
-    ap.add_argument("--adapter-speckle", default=None,
+    ap.add_argument("--adapter-speckle",
+                    default=os.path.join(_BUNDLE_DIR, "lora_adapter_speckle.pth"),
                     help="色斑 纯 LoRA 插件（ckpt28, rank8/alpha16）")
-    ap.add_argument("--face-landmarker-task", default=None,
+    ap.add_argument("--face-landmarker-task",
+                    default=os.path.join(_BUNDLE_DIR, "face_landmarker.task"),
                     help="MediaPipe FaceLandmarker .task 路径（dark_circles 眼周 ROI / 皱纹 ROI 用）")
     ap.add_argument("--seg-model",
                     default=os.path.join(_BUNDLE_DIR, "selfie_multiclass_256x256.tflite"),

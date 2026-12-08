@@ -8,8 +8,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STOP_FLAG="$ROOT/deploy_api/.stop"
 cd "$ROOT"
 
-# python 解释器可覆盖：PYTHON_BIN=/path/to/python bash deploy_api/deploy/run.sh
-PYTHON_BIN="${PYTHON_BIN:-/root/miniconda3/envs/uly/bin/python}"
+# python 解释器：优先 PYTHON_BIN，其次 4090 的 uly 环境，最后回退 PATH 里的 python
+if [ -n "${PYTHON_BIN:-}" ]; then
+  : # 使用显式指定的 PYTHON_BIN
+elif [ -x "/root/miniconda3/envs/uly/bin/python" ]; then
+  PYTHON_BIN="/root/miniconda3/envs/uly/bin/python"
+else
+  PYTHON_BIN="python"
+fi
 
 # sam3 / sam3_lora 源码在 bundle 内，加入 PYTHONPATH（自定位，随 bundle 搬走仍有效）
 export PYTHONPATH="$ROOT/sam3-main${PYTHONPATH:+:$PYTHONPATH}"
