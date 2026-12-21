@@ -18,10 +18,11 @@ rank 兼容：黑头 r6_ep14 = rank16/alpha32，dark_circles/speckle = rank8/alp
   下游后处理完成，本模块不实现、也不做“补充泛红”分支）
 - 其余 → λ=0（纯底座）
 
-缓存铁律（spec §四.4.2）：本模块每个 segment() 调用在 `_activate`（切权重）之后
-**总是重新调用 set_image() 重算 32 层 ViT 的 backbone_out**，天然不跨 adapter 复用；
-`backbone_out` 是 segment() 的局部 state，请求结束即释放。未实现“同 adapter 同图多
-prompt 的浅拷贝复用”优化（性能优化非正确性要求，此处留空，见 _run 注释）。
+缓存铁律（spec §四.4.2）：本模块每个 segment() / segment_batch() 调用在 `_activate`
+（切权重）之后 **总是重新计算 32 层 ViT 的 backbone_out**，天然不跨 adapter 复用；
+`backbone_out` 是局部 state，请求结束即释放。同一 LoRA、同一 prompt 的多张图走
+`set_image_batch()` 一次前向；超过 `MAX_SAM3_BATCH`（默认 5）时按块切开，避免 batch=8
+把显存顶满。未实现“同 adapter 同图多 prompt 的浅拷贝复用”优化。
 
 只在装有 sam3 + torch(cuda) 的推理机（4090）上导入本模块。
 """
@@ -50,6 +51,7 @@ _LEFT_EYE = [263, 466, 388, 387, 386, 385, 384, 398, 362, 381, 380, 374, 373, 39
 _BOTTOM_PAD = 0.20
 _SIDE_MARGIN = 0.04
 _MIN_ROI = 30  # 单眼 ROI 最小边长（放宽，允许侧脸/小脸的可用单眼）
+MAX_SAM3_BATCH = 5  # 4090 实测 batch=5 仍留约 2.5GB；batch=8 只剩约 0.7GB
 
 
 def _pad_lora_pair(A, B, target_rank):
@@ -168,6 +170,95 @@ class Sam3Segmenter:
         masks = (masks > 0).astype(np.uint8)
         return boxes, scores, masks
 
+    def _decode_grounding_item(self, outputs, index, img_h, img_w):
+        """把 batched grounding 的第 index 张图解码成与 _run 相同的 boxes/scores/masks。"""
+        torch = self._torch
+        from sam3.model import box_ops
+        from sam3.model.data_misc import interpolate
+
+        pred_boxes = outputs["pred_boxes"]
+        pred_logits = outputs["pred_logits"]
+        pred_masks = outputs["pred_masks"]
+        presence = outputs["presence_logit_dec"]
+        if pred_boxes.ndim == 2:
+            out_bbox, out_logits, out_masks = pred_boxes, pred_logits, pred_masks
+            presence_i = presence
+        else:
+            out_bbox = pred_boxes[index]
+            out_logits = pred_logits[index]
+            out_masks = pred_masks[index]
+            presence_i = presence[index]
+
+        out_probs = out_logits.sigmoid()
+        presence_score = presence_i.sigmoid()
+        if presence_score.ndim == 0:
+            presence_score = presence_score.view(1, 1)
+        elif presence_score.ndim == 1:
+            presence_score = presence_score.unsqueeze(-1)
+        out_probs = (out_probs * presence_score).squeeze(-1)
+
+        keep = out_probs > self.processor.confidence_threshold
+        out_probs = out_probs[keep]
+        out_masks = out_masks[keep]
+        out_bbox = out_bbox[keep]
+
+        boxes = box_ops.box_cxcywh_to_xyxy(out_bbox)
+        scale = torch.tensor([img_w, img_h, img_w, img_h], device=boxes.device)
+        boxes = boxes * scale[None, :]
+        if out_masks.numel() == 0:
+            masks = np.zeros((0, img_h, img_w), dtype=np.uint8)
+        else:
+            up = interpolate(
+                out_masks.unsqueeze(1), (img_h, img_w),
+                mode="bilinear", align_corners=False,
+            ).sigmoid()
+            masks = (up[:, 0] > 0.5).detach().cpu().numpy().astype(np.uint8)
+        return (
+            boxes.float().detach().cpu().numpy(),
+            out_probs.float().detach().cpu().numpy(),
+            masks,
+        )
+
+    def _run_batch_chunk(self, images, prompt):
+        """同一 prompt 的一小块图一次前向；调用方已持锁并完成 _activate。"""
+        torch = self._torch
+        from sam3.model.data_misc import FindStage
+
+        n = len(images)
+        with torch.inference_mode(), torch.autocast(self.device, dtype=torch.bfloat16):
+            state = self.processor.set_image_batch(images)
+            text_outputs = self.model.backbone.forward_text([prompt], device=self.device)
+            state["backbone_out"].update(text_outputs)
+            find = FindStage(
+                img_ids=torch.arange(n, device=self.device, dtype=torch.long),
+                text_ids=torch.zeros(n, device=self.device, dtype=torch.long),
+                input_boxes=None, input_boxes_mask=None, input_boxes_label=None,
+                input_points=None, input_points_mask=None,
+            )
+            outputs = self.model.forward_grounding(
+                backbone_out=state["backbone_out"],
+                find_input=find,
+                geometric_prompt=self.model._get_dummy_prompt(num_prompts=n),
+                find_target=None,
+            )
+            decoded = []
+            for i, image in enumerate(images):
+                decoded.append(self._decode_grounding_item(
+                    outputs, i, image.height, image.width))
+        return decoded
+
+    def _run_batch(self, images, prompt):
+        if len(images) == 1:
+            return [self._run(images[0], prompt)]
+        out = []
+        for start in range(0, len(images), MAX_SAM3_BATCH):
+            chunk = images[start:start + MAX_SAM3_BATCH]
+            if len(chunk) == 1:
+                out.append(self._run(chunk[0], prompt))
+            else:
+                out.extend(self._run_batch_chunk(chunk, prompt))
+        return out
+
     # ---- dark_circles 眼周 ROI + 眼球排除（MediaPipe，失败回退全脸） ----
     def _get_landmarker(self):
         if self._landmarker is not None:
@@ -280,3 +371,71 @@ class Sam3Segmenter:
             self._activate(route, lam)
             boxes, scores, masks = self._run(image, prompt)
         return {"boxes": boxes, "scores": scores, "masks": masks}
+
+    def _dark_circles_from_rois(self, image, rois, decoded_iter):
+        boxes_list, scores_list, masks_list = [], [], []
+        w, h = image.size
+        for (crop, x0, y0, excl), (b, s, m) in zip(rois, decoded_iter):
+            cw, ch = crop.size
+            if m.shape[0] == len(s) and excl.shape == (ch, cw):
+                m = m * (1 - excl[None, :, :])
+            if b.size:
+                b = b.copy()
+                b[:, [0, 2]] += x0
+                b[:, [1, 3]] += y0
+            full = np.zeros((len(s), h, w), dtype=np.uint8)
+            full[:, y0:y0 + ch, x0:x0 + cw] = m
+            boxes_list.append(b)
+            scores_list.append(s)
+            masks_list.append(full)
+        boxes = np.concatenate(boxes_list) if boxes_list else np.zeros((0, 4), np.float32)
+        scores = np.concatenate(scores_list) if scores_list else np.zeros((0,), np.float32)
+        masks = np.concatenate(masks_list) if masks_list else np.zeros((0, h, w), np.uint8)
+        return {"boxes": boxes, "scores": scores, "masks": masks}
+
+    def segment_batch(self, images, prompt, conf):
+        """同一 prompt 的多图分割。返回与逐张 segment() 相同结构的 list。"""
+        del conf  # 与 segment() 一样返回全部候选，阈值由上层过滤
+        if not images:
+            return []
+        route = route_for_prompt(prompt)
+        lam = lambda_for_prompt(prompt)
+
+        if route == "dark_circles":
+            rois_per = [self._eye_rois(im) for im in images]
+            crops = []
+            owners = []
+            for i, rois in enumerate(rois_per):
+                if not rois:
+                    continue
+                for crop, x0, y0, excl in rois:
+                    crops.append(crop)
+                    owners.append(i)
+            decoded = []
+            if crops:
+                with self._lock:
+                    self._activate(route, lam)
+                    decoded = self._run_batch(crops, prompt)
+            grouped = {i: [] for i in range(len(images))}
+            for item, owner in zip(decoded, owners):
+                grouped[owner].append(item)
+            results = []
+            for i, image in enumerate(images):
+                if not rois_per[i]:
+                    w, h = image.size
+                    results.append({
+                        "boxes": np.zeros((0, 4), np.float32),
+                        "scores": np.zeros((0,), np.float32),
+                        "masks": np.zeros((0, h, w), np.uint8),
+                        "status": "no_face",
+                        "detail": "未检测到清晰眼部，请正对镜头",
+                    })
+                    continue
+                results.append(self._dark_circles_from_rois(
+                    image, rois_per[i], grouped[i]))
+            return results
+
+        with self._lock:
+            self._activate(route, lam)
+            decoded = self._run_batch(images, prompt)
+        return [{"boxes": b, "scores": s, "masks": m} for b, s, m in decoded]

@@ -671,6 +671,28 @@ def test_analyze_one_invalid_image_fails_whole_request():
     assert r.status_code == 400
 
 
+def test_analyze_multi_image_uses_segment_batch_once_per_prompt():
+    calls = {"batch": [], "single": 0}
+
+    def track_single(image, prompt, conf):
+        calls["single"] += 1
+        return _fake_metric_segment(image, prompt, conf)
+
+    def track_batch(images, prompt, conf):
+        calls["batch"].append(prompt)
+        return [_fake_metric_segment(img, prompt, conf) for img in images]
+
+    c = make_client(segment_fn=track_single, segment_batch_fn=track_batch,
+                    wrinkle_segment_fn=_fake_metric_wrinkle, landmark_fn=_fake_landmarks)
+    r = c.post("/analyze", files=_two_png_files("file"), data={"categories": "all"})
+    assert r.status_code == 200, r.text
+    assert calls["single"] == 0
+    assert calls["batch"] == ["blackheads", "speckle", "dark_circles", "acne"]
+    results = r.json()["results"]
+    assert len(results) == 10
+    assert [rec["photo_index"] for rec in results] == [0, 0, 0, 0, 0, 1, 1, 1, 1, 1]
+
+
 def test_analyze_one_image_no_face_does_not_fail_others():
     seen = {"n": 0}
 

@@ -325,10 +325,17 @@ def _run_wrinkle_metric(img, wrinkle_segment_fn):
             "zone_curves": rw.get("zone_curves", {})}
 
 
+def _run_stage_batch(images, prompt, conf, segment_fn, segment_batch_fn):
+    """同一 prompt 优先一次 batch 前向；没有 batch 入口时逐张调用。"""
+    if segment_batch_fn is not None and len(images) > 1:
+        return segment_batch_fn(images, prompt, conf)
+    return [segment_fn(img, prompt, conf) for img in images]
+
+
 def _analyze_metric_batch(images, segment_fn, wrinkle_segment_fn, landmark_fn,
                           queue=None, queue_timeout=DEFAULT_QUEUE_TIMEOUT,
-                          skin_mask_fn=None):
-    """跨图流水线：CPU（关键点/皱纹）并行，SAM3 GPU 按图按 stage 串行，后处理并行。"""
+                          skin_mask_fn=None, segment_batch_fn=None):
+    """跨图流水线：CPU（关键点/皱纹）并行；同一 prompt 的 SAM3 多图一次前向。"""
     n = len(images)
     timeout = _queue_timeout_for(n, queue_timeout)
     landmarks = [None] * n
@@ -358,14 +365,15 @@ def _analyze_metric_batch(images, segment_fn, wrinkle_segment_fn, landmark_fn,
                 return
             acquired = True
         try:
-            for i in range(n):
-                img = images[i]
-                for prompt, key in _METRIC_SAM3_STAGES:
-                    conf = threshold_for_prompt(prompt)
-                    try:
-                        gpu_raw[i][key] = segment_fn(img, prompt, conf)
-                    except Exception:  # noqa: BLE001
-                        gpu_raw[i][key] = {"status": "error"}
+            for prompt, key in _METRIC_SAM3_STAGES:
+                conf = threshold_for_prompt(prompt)
+                try:
+                    outs = _run_stage_batch(
+                        images, prompt, conf, segment_fn, segment_batch_fn)
+                except Exception:  # noqa: BLE001
+                    outs = [{"status": "error"}] * n
+                for i in range(n):
+                    gpu_raw[i][key] = outs[i] if i < len(outs) else {"status": "error"}
         finally:
             if acquired:
                 queue.release()
@@ -409,7 +417,7 @@ def _analyze_metric_batch(images, segment_fn, wrinkle_segment_fn, landmark_fn,
 def _analyze_legacy_batch(images, names, categories, segment_fn, wrinkle_segment_fn,
                           overlay_max_edge, overlay_quality, queue=None,
                           queue_timeout=DEFAULT_QUEUE_TIMEOUT, landmark_fn=None,
-                          skin_mask_fn=None):
+                          skin_mask_fn=None, segment_batch_fn=None):
     """legacy 跨图流水线；返回与上传顺序一致的 per-image 类别 dict 列表。"""
     sam3_cats = [c for c in categories if not is_wrinkle(c)]
     sam3_cats = sorted(sam3_cats, key=lambda c: _SAM3_STAGE_ORDER.get(c, 3))
@@ -450,12 +458,15 @@ def _analyze_legacy_batch(images, names, categories, segment_fn, wrinkle_segment
                 return
             acquired = True
         try:
-            for i in range(n):
-                for c in sam3_cats:
-                    conf = threshold_for_prompt(c)
-                    try:
-                        gpu_raw[i][c] = (conf, segment_fn(images[i], c, conf))
-                    except Exception as exc:  # noqa: BLE001
+            for c in sam3_cats:
+                conf = threshold_for_prompt(c)
+                try:
+                    outs = _run_stage_batch(
+                        images, c, conf, segment_fn, segment_batch_fn)
+                    for i in range(n):
+                        gpu_raw[i][c] = (conf, outs[i])
+                except Exception as exc:  # noqa: BLE001
+                    for i in range(n):
                         gpu_raw[i][c] = {"status": "error", "detail": str(exc)}
         finally:
             if acquired:
@@ -509,26 +520,27 @@ def _analyze_legacy_batch(images, names, categories, segment_fn, wrinkle_segment
 def _analyze_sync(img, categories, segment_fn, wrinkle_segment_fn, name,
                   overlay_max_edge, overlay_quality, queue=None,
                   queue_timeout=DEFAULT_QUEUE_TIMEOUT, landmark_fn=None,
-                  skin_mask_fn=None):
+                  skin_mask_fn=None, segment_batch_fn=None):
     """单图 legacy 入口，内部走跨图流水线（N=1）。"""
     return _analyze_legacy_batch(
         [img], [name], categories, segment_fn, wrinkle_segment_fn,
         overlay_max_edge, overlay_quality, queue, queue_timeout,
-        landmark_fn, skin_mask_fn)[0]
+        landmark_fn, skin_mask_fn, segment_batch_fn)[0]
 
 
 def _analyze_metric_sync(img, segment_fn, wrinkle_segment_fn, landmark_fn,
                          queue=None, queue_timeout=DEFAULT_QUEUE_TIMEOUT,
-                         skin_mask_fn=None):
+                         skin_mask_fn=None, segment_batch_fn=None):
     """单图 metric 入口，内部走跨图流水线（N=1）。"""
     return _analyze_metric_batch(
         [img], segment_fn, wrinkle_segment_fn, landmark_fn,
-        queue, queue_timeout, skin_mask_fn)
+        queue, queue_timeout, skin_mask_fn, segment_batch_fn)
 
 
 def create_app(segment_fn: Callable, *, wrinkle_segment_fn: Optional[Callable] = None,
                landmark_fn: Optional[Callable] = None,
                skin_mask_fn: Optional[Callable] = None,
+               segment_batch_fn: Optional[Callable] = None,
                api_key: Optional[str] = None,
                max_bytes: int = DEFAULT_MAX_BYTES,
                overlay_max_edge: int = DEFAULT_OVERLAY_MAX_EDGE,
@@ -643,12 +655,12 @@ def create_app(segment_fn: Callable, *, wrinkle_segment_fn: Optional[Callable] =
             images.append(img)
             names.append(name)
 
-        # 多图一次请求占 1 个队列槽；CPU 跨图并行，SAM3 GPU 仍按图串行
+        # 多图一次请求占 1 个队列槽；同一 prompt 的 SAM3 多图一次前向，皱纹 CPU 并行
         if format == "legacy":
             per_image = await run_in_threadpool(
                 _analyze_legacy_batch, images, names, cats, segment_fn,
                 wrinkle_segment_fn, overlay_max_edge, overlay_quality,
-                queue, queue_timeout, landmark_fn, skin_mask_fn)
+                queue, queue_timeout, landmark_fn, skin_mask_fn, segment_batch_fn)
             if len(images) == 1:
                 return {"results": per_image[0]}
             return {"results": [
@@ -657,7 +669,7 @@ def create_app(segment_fn: Callable, *, wrinkle_segment_fn: Optional[Callable] =
             ]}
         records = await run_in_threadpool(
             _analyze_metric_batch, images, segment_fn, wrinkle_segment_fn,
-            landmark_fn, queue, queue_timeout, skin_mask_fn)
+            landmark_fn, queue, queue_timeout, skin_mask_fn, segment_batch_fn)
         return {"model_version": MODEL_VERSION, "results": records}
 
     return app

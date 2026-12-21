@@ -161,7 +161,7 @@ location /analyze/ {
 ## 关键行为说明
 
 - **推理互斥锁**：`Sam3Segmenter` 用 `threading.Lock` 包住 `_activate + _run` 前向，多类别切换同一底座天然串行；app 层另有队列 `Semaphore(1)` 做 SAM3 串行（纵深防御）。
-- **`/analyze` 多图**：一次请求可上传多张（重复 `file` 或 `files`，默认最多 8 张），占 1 个队列槽。CPU 侧关键点、皮肤掩码、皱纹与后处理可跨图并行；MediaPipe 单例调用加锁。SAM3 仍按上传顺序、按原 Stage 串行前向，不跨 adapter 复用 backbone。`photo_index` 为上传顺序索引。队列等待超时按图片数放宽。
+- **`/analyze` 多图**：一次请求可上传多张（重复 `file` 或 `files`，默认最多 8 张），占 1 个队列槽。CPU 侧关键点、皮肤掩码、皱纹与后处理可跨图并行；MediaPipe 单例调用加锁。同一 prompt 的 SAM3 多图一次前向，每块最多 5 张，不跨 adapter 复用 backbone。`photo_index` 为上传顺序索引。队列等待超时按图片数放宽。
 - **dark_circles 单眼兜底**：MediaPipe 检出脸且至少一只眼能构造合法 ROI（`_MIN_ROI=30`）即正常处理该眼；**确实无可用眼**才返回 HTTP 422（`detail="未检测到清晰眼部，请正对镜头"`），不回退全脸。
 - **speckle CIELAB v2**：SAM3 原生掩码约束 + 泛红剔除（深色斑豁免），在 `/segment` 与 `/analyze` 的 speckle 分支都走同一后处理。
 - **皱纹纯 CV**：多尺度方向性 Hessian 谷线 + 物理谷深校验（`filter_curves_by_depth`），CPU 无模型，分区 tight-bbox 提速。

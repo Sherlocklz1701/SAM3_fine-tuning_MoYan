@@ -111,7 +111,8 @@ def main():
                     bgr, wrinkle._image_segmenter, 100.0)
             return face_skin
 
-    app = create_app(seg.segment, wrinkle_segment_fn=wrinkle_segment_fn,
+    app = create_app(seg.segment, segment_batch_fn=seg.segment_batch,
+                     wrinkle_segment_fn=wrinkle_segment_fn,
                      landmark_fn=landmark_fn if wrinkle_segment_fn else None,
                      skin_mask_fn=skin_mask_fn if wrinkle_segment_fn else None,
                      api_key=api_key, max_bytes=max_bytes,
