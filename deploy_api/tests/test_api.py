@@ -534,3 +534,162 @@ def test_detect_nostrils_cv():
     kept, stats = filter_blackheads(img, boxes, None, None, None, skin)
     assert kept == [1]
     assert stats[0]["reason"] == "nostril"
+
+
+def test_analyze_single_file_metric_and_legacy_shape_unchanged():
+    c = make_client(segment_fn=_fake_metric_segment, wrinkle_segment_fn=_fake_metric_wrinkle,
+                    landmark_fn=_fake_landmarks)
+    metric = c.post("/analyze", files={"file": ("skin.png", _METRIC_PNG, "image/png")},
+                    data={"categories": "all"})
+    assert metric.status_code == 200
+    body = metric.json()
+    assert body["model_version"] == "skin-detect-v2.1"
+    assert len(body["results"]) == 5
+    assert [rec["photo_index"] for rec in body["results"]] == [0, 0, 0, 0, 0]
+    assert [rec["metric"] for rec in body["results"]] == \
+        ["blackhead", "wrinkle", "speckle", "acne", "black_rim_of_eye"]
+
+    legacy_client = make_client(wrinkle_segment_fn=fake_wrinkle_segment)
+    legacy = legacy_client.post("/analyze", files={"file": ("skin.png", PNG_BYTES, "image/png")},
+                                data={"categories": "all", "format": "legacy"})
+    assert legacy.status_code == 200
+    results = legacy.json()["results"]
+    assert isinstance(results, dict)
+    assert "photo_index" not in results
+    for cat in ("blackheads", "dark_circles", "speckle", "wrinkles"):
+        assert cat in results
+
+
+def _two_png_files(field="file"):
+    a = make_png_bytes(100, 80, (200, 200, 200))
+    b = make_png_bytes(100, 80, (180, 180, 180))
+    return [
+        (field, ("a.png", a, "image/png")),
+        (field, ("b.png", b, "image/png")),
+    ]
+
+
+def test_analyze_multi_file_metric_repeated_file():
+    c = make_client(segment_fn=_fake_metric_segment, wrinkle_segment_fn=_fake_metric_wrinkle,
+                    landmark_fn=_fake_landmarks)
+    r = c.post("/analyze", files=_two_png_files("file"), data={"categories": "all"})
+    assert r.status_code == 200, r.text
+    results = r.json()["results"]
+    assert len(results) == 10
+    assert [rec["photo_index"] for rec in results] == [0, 0, 0, 0, 0, 1, 1, 1, 1, 1]
+    assert [rec["metric"] for rec in results] == \
+        ["blackhead", "wrinkle", "speckle", "acne", "black_rim_of_eye"] * 2
+
+
+def test_analyze_multi_file_metric_files_field():
+    c = make_client(segment_fn=_fake_metric_segment, wrinkle_segment_fn=_fake_metric_wrinkle,
+                    landmark_fn=_fake_landmarks)
+    r = c.post("/analyze", files=_two_png_files("files"), data={"categories": "all"})
+    assert r.status_code == 200, r.text
+    results = r.json()["results"]
+    assert len(results) == 10
+    assert [rec["photo_index"] for rec in results] == [0, 0, 0, 0, 0, 1, 1, 1, 1, 1]
+
+
+def test_analyze_multi_file_legacy_order():
+    c = make_client(wrinkle_segment_fn=fake_wrinkle_segment)
+    r = c.post("/analyze", files=_two_png_files("file"),
+               data={"categories": "speckle,wrinkles", "format": "legacy"})
+    assert r.status_code == 200, r.text
+    results = r.json()["results"]
+    assert isinstance(results, list)
+    assert [item["photo_index"] for item in results] == [0, 1]
+    assert [item["name"] for item in results] == ["a.png", "b.png"]
+    for item in results:
+        assert "speckle" in item["results"]
+        assert "wrinkles" in item["results"]
+
+
+def test_analyze_multi_image_parallel_faster_than_serial():
+    sam3_s = 0.08
+    wrinkle_s = 0.22
+    n = 2
+    sam3_running = threading.Event()
+    wrinkle_saw_other_sam3 = threading.Event()
+    wrinkle_calls = {"n": 0}
+
+    def slow_segment(image, prompt, conf):
+        sam3_running.set()
+        time.sleep(sam3_s)
+        sam3_running.clear()
+        return fake_segment(image, prompt, conf)
+
+    def slow_wrinkle(image, prompt):
+        wrinkle_calls["n"] += 1
+        time.sleep(0.03)
+        if sam3_running.is_set():
+            wrinkle_saw_other_sam3.set()
+        time.sleep(max(0.0, wrinkle_s - 0.03))
+        return fake_wrinkle_segment(image, prompt)
+
+    c = make_client(segment_fn=slow_segment, wrinkle_segment_fn=slow_wrinkle)
+    t0 = time.perf_counter()
+    r = c.post("/analyze", files=_two_png_files("file"),
+               data={"categories": "speckle,wrinkles", "format": "legacy"})
+    elapsed = time.perf_counter() - t0
+    assert r.status_code == 200, r.text
+    assert wrinkle_calls["n"] == 2
+    # 完全串行下界：每图 wrinkle+SAM3，两图相加
+    serial_lb = n * (wrinkle_s + sam3_s)
+    # 仅单图内重叠、图与图串行的下界：每图至少 wrinkle_s
+    per_image_serial_lb = n * wrinkle_s
+    assert elapsed < serial_lb * 0.75
+    assert elapsed < per_image_serial_lb * 0.85
+    assert wrinkle_saw_other_sam3.is_set()
+
+
+def test_analyze_too_many_files():
+    c = make_client()
+    files = [("file", (f"{i}.png", PNG_BYTES, "image/png")) for i in range(9)]
+    r = c.post("/analyze", files=files, data={"categories": "speckle", "format": "legacy"})
+    assert r.status_code == 400
+    assert "max" in r.json()["detail"]
+
+
+def test_analyze_missing_file():
+    c = make_client()
+    r = c.post("/analyze", data={"categories": "all"})
+    assert r.status_code == 400
+    assert r.json()["detail"] == "file is required"
+
+
+def test_analyze_one_invalid_image_fails_whole_request():
+    c = make_client()
+    r = c.post(
+        "/analyze",
+        files=[
+            ("file", ("a.png", PNG_BYTES, "image/png")),
+            ("file", ("bad.png", b"not-an-image", "image/png")),
+        ],
+        data={"categories": "all"},
+    )
+    assert r.status_code == 400
+
+
+def test_analyze_one_image_no_face_does_not_fail_others():
+    seen = {"n": 0}
+
+    def seg_mixed(image, prompt, conf):
+        if prompt == "dark_circles":
+            seen["n"] += 1
+            if seen["n"] == 1:
+                return {"status": "no_face"}
+        return _fake_metric_segment(image, prompt, conf)
+
+    c = make_client(segment_fn=seg_mixed, wrinkle_segment_fn=_fake_metric_wrinkle,
+                    landmark_fn=_fake_landmarks)
+    r = c.post("/analyze", files=_two_png_files("file"), data={"categories": "all"})
+    assert r.status_code == 200, r.text
+    results = r.json()["results"]
+    assert len(results) == 10
+    eye0 = results[4]
+    eye1 = results[9]
+    assert eye0["metric"] == "black_rim_of_eye" and eye0["photo_index"] == 0
+    assert eye0["status"] == "failed"
+    assert eye1["metric"] == "black_rim_of_eye" and eye1["photo_index"] == 1
+    assert eye1["status"] in ("detected", "no_detection")

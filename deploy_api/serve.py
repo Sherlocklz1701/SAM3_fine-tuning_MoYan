@@ -10,13 +10,15 @@
   DEPLOY_OVERLAY_QUALITY   overlay JPEG 质量（默认 85）
   DEPLOY_DISABLE_CUDNN     置 1 禁用 cuDNN（个别环境 CUDNN 报错时用）
   DEPLOY_MAX_QUEUE         有界请求队列上限（默认 32，满则 503）
-  DEPLOY_QUEUE_TIMEOUT     队列等待超时秒（默认 30，超时 503）
+  DEPLOY_QUEUE_TIMEOUT     队列等待超时秒（默认 30，超时 503；/analyze 多图按张数放宽）
+  DEPLOY_MAX_IMAGES        /analyze 单次最多图片数（默认 8）
 """
 import argparse
 import os
 
-from .app import (DEFAULT_MAX_BYTES, DEFAULT_MAX_QUEUE, DEFAULT_OVERLAY_MAX_EDGE,
-                  DEFAULT_OVERLAY_QUALITY, DEFAULT_QUEUE_TIMEOUT, create_app)
+from .app import (DEFAULT_MAX_BYTES, DEFAULT_MAX_IMAGES, DEFAULT_MAX_QUEUE,
+                  DEFAULT_OVERLAY_MAX_EDGE, DEFAULT_OVERLAY_QUALITY,
+                  DEFAULT_QUEUE_TIMEOUT, create_app)
 from .lam_policy import wrinkle_roi_for_prompt
 from .segmenter import Sam3Segmenter
 
@@ -59,6 +61,7 @@ def main():
     overlay_quality = int(os.environ.get("DEPLOY_OVERLAY_QUALITY", DEFAULT_OVERLAY_QUALITY))
     max_queue = int(os.environ.get("DEPLOY_MAX_QUEUE", DEFAULT_MAX_QUEUE))
     queue_timeout = float(os.environ.get("DEPLOY_QUEUE_TIMEOUT", DEFAULT_QUEUE_TIMEOUT))
+    max_images = int(os.environ.get("DEPLOY_MAX_IMAGES", DEFAULT_MAX_IMAGES))
 
     adapter_paths = {
         "blackheads": args.adapter_blackheads,
@@ -89,10 +92,12 @@ def main():
 
         import numpy as _np
 
+        # 与 wrinkle 内部 RLock 共用，避免 landmark_fn / 皱纹 detect 并发打同一单例
         def landmark_fn(image):
             bgr = _np.asarray(image.convert("RGB"))[:, :, ::-1]
             h, w = bgr.shape[:2]
-            lm = wrinkle._detect(bgr)
+            with wrinkle._landmarker_lock:
+                lm = wrinkle._detect(bgr)
             if lm is None:
                 return None
             return lm / _np.array([w, h], dtype=_np.float32)  # 归一化 0~1
@@ -101,8 +106,9 @@ def main():
             if wrinkle._image_segmenter is None:
                 return None
             bgr = _np.asarray(image.convert("RGB"))[:, :, ::-1]
-            face_skin, _ = get_mediapipe_skin_and_hair_masks(
-                bgr, wrinkle._image_segmenter, 100.0)
+            with wrinkle._segmenter_lock:
+                face_skin, _ = get_mediapipe_skin_and_hair_masks(
+                    bgr, wrinkle._image_segmenter, 100.0)
             return face_skin
 
     app = create_app(seg.segment, wrinkle_segment_fn=wrinkle_segment_fn,
@@ -111,7 +117,8 @@ def main():
                      api_key=api_key, max_bytes=max_bytes,
                      overlay_max_edge=overlay_max_edge,
                      overlay_quality=overlay_quality,
-                     max_queue=max_queue, queue_timeout=queue_timeout)
+                     max_queue=max_queue, queue_timeout=queue_timeout,
+                     max_images=max_images)
 
     import uvicorn
     uvicorn.run(app, host=args.host, port=args.port, workers=1)

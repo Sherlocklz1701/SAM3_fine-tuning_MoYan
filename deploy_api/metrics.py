@@ -158,7 +158,7 @@ def _symmetry(boxes, lm, w, h):
 
 
 def _build_boxes_record(img, boxes, scores, masks, lm, w, h, face_area,
-                        metric, count_override=None):
+                        metric, count_override=None, photo_index=0):
     """SAM3 类（blackhead/speckle/acne/black_rim_of_eye）通用 record 构造。"""
     import cv2
     rgb = np.asarray(img)
@@ -207,7 +207,7 @@ def _build_boxes_record(img, boxes, scores, masks, lm, w, h, face_area,
     overlay_b64 = _metric_overlay(rgb, masks, boxes, w, h)
 
     rec = {
-        "photo_index": 0,
+        "photo_index": photo_index,
         "metric": metric,
         "status": status,
         "count": count,
@@ -259,7 +259,7 @@ def _inflammation_from_cielab(cielab_stats):
                for s in cielab_stats)
 
 
-def build_metric_records(img, raw, lm, w, h):
+def build_metric_records(img, raw, lm, w, h, photo_index=0):
     """raw: {metric: raw_result}；返回 5 条 metric record（固定顺序）。"""
     face_area = _face_area(lm, w, h)
     recs = []
@@ -269,7 +269,7 @@ def build_metric_records(img, raw, lm, w, h):
         no_face = isinstance(r, dict) and bool(r.get("no_face"))
         if r is None or no_face:
             recs.append({
-                "photo_index": 0, "metric": metric, "status": "failed",
+                "photo_index": photo_index, "metric": metric, "status": "failed",
                 "detail": "未检测到清晰眼部，请正对镜头" if no_face else None,
                 "count": None, "total_area_ratio": None, "regions": None,
                 "severity_grade": None, "detections": None, "overlay_b64": None,
@@ -280,14 +280,17 @@ def build_metric_records(img, raw, lm, w, h):
             continue
 
         if metric == "wrinkle":
-            recs.append(_build_wrinkle_record(img, r, lm, w, h, face_area))
+            recs.append(_build_wrinkle_record(img, r, lm, w, h, face_area,
+                                              photo_index=photo_index))
         else:
             recs.append(_build_boxes_record(
                 img, r["boxes"], r["scores"], r["masks"], lm, w, h, face_area, metric,
-                count_override=r.get("count_override")))
+                count_override=r.get("count_override"), photo_index=photo_index))
 
     # speckle / blackhead color_intensity + speckle inflammation + metric 额外字段
     for rec in recs:
+        if rec.get("status") == "failed":
+            continue
         m = rec["metric"]
         if m == "speckle":
             cs = raw["speckle"].get("cielab")
@@ -333,7 +336,7 @@ def _eye_degrees(r, lm, w, h):
     return grade(left_area), grade(right_area)
 
 
-def _build_wrinkle_record(img, r, lm, w, h, face_area):
+def _build_wrinkle_record(img, r, lm, w, h, face_area, photo_index=0):
     import cv2
     import base64, io
     from PIL import Image
@@ -373,7 +376,7 @@ def _build_wrinkle_record(img, r, lm, w, h, face_area):
 
     total_area_ratio = None  # 皱纹按曲线数计，不按面积（弥漫型）
     rec = {
-        "photo_index": 0, "metric": "wrinkle", "status": status,
+        "photo_index": photo_index, "metric": "wrinkle", "status": status,
         "count": n_curves if n_curves > 0 else 0,
         "total_area_ratio": total_area_ratio,
         "regions": regions if n_curves > 0 else [],

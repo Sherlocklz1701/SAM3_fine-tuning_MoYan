@@ -62,16 +62,21 @@ W = base + λ·(α/r)·(B·A) = base + λ·2.0·(B·A)
 
 - **互斥锁**：`_activate + forward` 段加 `threading.Lock`，防并发请求改权重踩踏；SAM3 链串行。
 - **缓存铁律**：严禁跨 adapter 复用 `backbone_out`（dc↔sp、与纯底座之间切换必须重跑 ViT）；仅同 adapter 同图多 prompt 才可浅拷贝复用。
-- **并行返回**：皱纹（CPU）与 SAM3 链（GPU）在 `/analyze` 内并行，真机约 2.17× 提速。
+- **并行返回**：皱纹（CPU）与 SAM3 链（GPU）在 `/analyze` 内并行，真机约 2.17× 提速。多图时 CPU 侧关键点/皮肤掩码/皱纹/后处理可跨图并行；SAM3 GPU 仍按图、按 Stage 串行，整次多图请求只占 1 个队列槽。
 - **黑头后处理**（`filter_blackheads`）：
   1. **鼻孔掩码排除**：正脸用 MediaPipe 鼻部关键点（`129/358/49/279/48/278/64/294/1`）凸包 + dilate 生成鼻孔掩码，框中心落在掩码内或与掩码 IoU>0.30 则丢弃；无整脸（鼻部特写）时用经典 CV 兜底（selfie 皮肤掩码 + Lab L 暗洞检测 + 对称成对），皮肤掩码可靠时才起效，找不到则安全不剔。
   2. **异常大框过滤**：`nose_width = ‖129−358‖`，`max_side = nose_width×0.4`、`max_area = nose_width²×0.08`，超限丢弃；无关键点回退 `max_side ≤ 短边×0.2`、`max_area ≤ 短边²×0.02`。
-- **有界队列**：FIFO，`DEPLOY_MAX_QUEUE`(默认 32) 满才拒、`DEPLOY_QUEUE_TIMEOUT`(默认 30s) 超时才 503。
+- **有界队列**：FIFO，`DEPLOY_MAX_QUEUE`(默认 32) 满才拒、`DEPLOY_QUEUE_TIMEOUT`(默认 30s) 超时才 503。`/analyze` 多图等待超时按 `timeout × 图片数` 放宽。
 
 ### 端点
 
-- `POST /segment`：单类检测（`file` + `prompt` + 可选 `conf`）。
+- `POST /segment`：单类检测（`file` + `prompt` + 可选 `conf`），保持单图。
 - `POST /analyze`：批量多类，`categories` 逗号分隔或 `all`；`format=metric`（默认，结构化指标）或 `format=legacy`（按类别返回）。
+  - 旧客户端：单个 `file`。
+  - 新客户端：重复字段 `file`，或字段 `files`（多文件）。单次最多 `DEPLOY_MAX_IMAGES`（默认 8）张；缺文件 / 超限 / 任一张空文件、超体积或非图，整请求失败。
+  - metric：N 张图返回 `5×N` 条 record，先按 `photo_index`（上传顺序 0..N-1）再按 blackhead → wrinkle → speckle → acne → black_rim_of_eye。单图仍为 5 条且 `photo_index=0`。
+  - legacy：单图仍为 `{"results": {category: ...}}`；多图为 `{"results": [{"photo_index": i, "name": filename, "results": {category: ...}}, ...]}`。
+  - 单张图某一 metric 失败（如黑眼圈无脸）只影响该图该条，其它图继续返回。
 
 ## 4. 输出字段（metric 结构）
 
@@ -91,7 +96,7 @@ W = base + λ·(α/r)·(B·A) = base + λ·2.0·(B·A)
 
 | 字段 | 类型 | 说明 |
 | :--- | :--- | :--- |
-| `photo_index` | int | 照片索引（单图固定 0）|
+| `photo_index` | int | 照片索引（本次请求中的上传顺序，从 0 起）|
 | `metric` | string | 上面 5 项枚举 |
 | `status` | string | `detected` / `no_detection` / `failed` |
 | `count` | int\|null | 检出目标数量 |

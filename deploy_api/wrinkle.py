@@ -8,6 +8,7 @@
 保持 WrinkleSegmenter.segment()/wrinkle_segment_fn seam、app.py 分派、细线渲染兼容；sensitivity 保留。
 """
 import os
+import threading
 
 import numpy as np
 
@@ -299,6 +300,9 @@ class WrinkleSegmenter:
         self.sensitivity = sensitivity
         self._landmarker = None
         self._image_segmenter = None
+        # MediaPipe FaceLandmarker / ImageSegmenter 的 detect/segment 非线程安全
+        self._landmarker_lock = threading.RLock()
+        self._segmenter_lock = threading.RLock()
         if seg_model_path and os.path.exists(seg_model_path):
             opts = mp_vision.ImageSegmenterOptions(
                 base_options=mp_python.BaseOptions(model_asset_path=seg_model_path),
@@ -311,11 +315,14 @@ class WrinkleSegmenter:
             return self._landmarker
         if not self.face_landmarker_task or not os.path.exists(self.face_landmarker_task):
             return None
-        opts = mp_vision.FaceLandmarkerOptions(
-            base_options=mp_python.BaseOptions(model_asset_path=self.face_landmarker_task),
-            num_faces=1)
-        self._landmarker = mp_vision.FaceLandmarker.create_from_options(opts)
-        return self._landmarker
+        with self._landmarker_lock:
+            if self._landmarker is not None:
+                return self._landmarker
+            opts = mp_vision.FaceLandmarkerOptions(
+                base_options=mp_python.BaseOptions(model_asset_path=self.face_landmarker_task),
+                num_faces=1)
+            self._landmarker = mp_vision.FaceLandmarker.create_from_options(opts)
+            return self._landmarker
 
     def _detect(self, bgr):
         landmarker = self._get_landmarker()
@@ -323,7 +330,8 @@ class WrinkleSegmenter:
             return None
         h, w = bgr.shape[:2]
         rgb = bgr[:, :, ::-1]
-        res = landmarker.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb))
+        with self._landmarker_lock:
+            res = landmarker.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb))
         if not res.face_landmarks:
             return None
         return np.array([[lm.x * w, lm.y * h] for lm in res.face_landmarks[0]], dtype=np.float32)
@@ -345,7 +353,9 @@ class WrinkleSegmenter:
         iod = float(np.linalg.norm(left_eye_c - right_eye_c))
         valid_skin = _build_valid_skin_mask((h, w), lm, iod)
         if self._image_segmenter is not None:
-            mp_face_skin, mp_hair_excl = get_mediapipe_skin_and_hair_masks(bgr, self._image_segmenter, iod)
+            with self._segmenter_lock:
+                mp_face_skin, mp_hair_excl = get_mediapipe_skin_and_hair_masks(
+                    bgr, self._image_segmenter, iod)
             valid_skin = valid_skin & mp_face_skin & (~mp_hair_excl)
 
         L_raw = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB)[:, :, 0].astype(np.float32)

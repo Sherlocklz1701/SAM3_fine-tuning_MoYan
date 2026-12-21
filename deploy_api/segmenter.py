@@ -135,6 +135,8 @@ class Sam3Segmenter:
         self._landmarker = None
         # 进程内互斥锁：防止并发请求同时改 LoRA 权重/前向踩踏（纵深防御，app 层另有 semaphore）
         self._lock = threading.Lock()
+        # FaceLandmarker.detect 非线程安全；与 SAM3 前向锁分开，避免 CPU ROI 堵住 GPU
+        self._mp_lock = threading.RLock()
 
     def _activate(self, route, lam):
         key = (route, lam)
@@ -172,17 +174,20 @@ class Sam3Segmenter:
             return self._landmarker
         if not self.face_landmarker_task or not os.path.exists(self.face_landmarker_task):
             return None
-        try:
-            import mediapipe as mp
-            from mediapipe.tasks.python import vision
-            opts = vision.FaceLandmarkerOptions(
-                base_options=mp.tasks.BaseOptions(model_asset_path=self.face_landmarker_task),
-                running_mode=vision.RunningMode.IMAGE,
-                num_faces=4, min_face_detection_confidence=0.2, min_tracking_confidence=0.2)
-            self._landmarker = vision.FaceLandmarker.create_from_options(opts)
-        except Exception:
-            self._landmarker = None
-        return self._landmarker
+        with self._mp_lock:
+            if self._landmarker is not None:
+                return self._landmarker
+            try:
+                import mediapipe as mp
+                from mediapipe.tasks.python import vision
+                opts = vision.FaceLandmarkerOptions(
+                    base_options=mp.tasks.BaseOptions(model_asset_path=self.face_landmarker_task),
+                    running_mode=vision.RunningMode.IMAGE,
+                    num_faces=4, min_face_detection_confidence=0.2, min_tracking_confidence=0.2)
+                self._landmarker = vision.FaceLandmarker.create_from_options(opts)
+            except Exception:
+                self._landmarker = None
+            return self._landmarker
 
     def _eye_rois(self, image):
         """返回 list[(crop_PIL, x0, y0, eyeball_mask_uint8)]；无脸/异常返回 None。"""
@@ -195,7 +200,8 @@ class Sam3Segmenter:
             rgb = np.asarray(image.convert("RGB"))
             h, w = rgb.shape[:2]
             mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
-            res = landmarker.detect(mp_img)
+            with self._mp_lock:
+                res = landmarker.detect(mp_img)
             faces = [np.array([[lm.x, lm.y] for lm in fl], dtype=np.float32)
                      for fl in (res.face_landmarks or [])]
             if not faces:

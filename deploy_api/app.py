@@ -7,6 +7,7 @@ import asyncio
 import base64
 import io
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Optional
 
 import numpy as np
@@ -23,6 +24,7 @@ DEFAULT_OVERLAY_MAX_EDGE = 1024
 DEFAULT_OVERLAY_QUALITY = 85
 DEFAULT_MAX_QUEUE = 32
 DEFAULT_QUEUE_TIMEOUT = 30.0
+DEFAULT_MAX_IMAGES = 8
 OVERLAY_COLOR = (255, 90, 90)
 # 掩码由 base 未训练分割头产出，无像素 GT（对齐 AGENTS.md 的 mask_quality_status 口径）
 MASK_QUALITY = "insufficient_evidence"
@@ -240,128 +242,288 @@ def _finalize_wrinkle_result(img, prompt, wrinkle_result, name, overlay_max_edge
 _ALL_CATEGORIES = ["blackheads", "dark_circles", "speckle", "wrinkles"]
 _SAM3_STAGE_ORDER = {"blackheads": 0, "pustules": 0, "whiteheads": 0,
                      "dark_circles": 1, "speckle": 2}
+_METRIC_SAM3_STAGES = [("blackheads", "blackhead"), ("speckle", "speckle"),
+                       ("dark_circles", "black_rim_of_eye"), ("acne", "acne")]
+_METRIC_SAM3_KEYS = ["blackhead", "speckle", "acne", "black_rim_of_eye"]
+
+
+def _queue_timeout_for(n_images, queue_timeout):
+    """多图一次请求只占 1 个队列槽；等待超时按图片数放宽。"""
+    return float(queue_timeout) * max(1, int(n_images))
+
+
+def _is_upload(item) -> bool:
+    return hasattr(item, "read") and hasattr(item, "filename")
+
+
+async def _collect_analyze_uploads(request: Request):
+    """同时接受旧字段 file、重复 file、以及 files。"""
+    form = await request.form()
+    uploads = []
+    for key in ("file", "files"):
+        for item in form.getlist(key):
+            if _is_upload(item):
+                uploads.append(item)
+    return uploads
+
+
+async def _decode_upload(upload, max_bytes):
+    data = await upload.read(max_bytes + 1) if max_bytes else await upload.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="empty file")
+    if max_bytes and len(data) > max_bytes:
+        raise HTTPException(status_code=413,
+                            detail=f"file exceeds {max_bytes} bytes")
+    return _open_rgb(data), (getattr(upload, "filename", None) or "image")
+
+
+def _prep_metric_cpu(img, landmark_fn, skin_mask_fn):
+    lm = landmark_fn(img) if landmark_fn is not None else None
+    skin = skin_mask_fn(img) if (lm is None and skin_mask_fn is not None) else None
+    return lm, skin
+
+
+def _prep_legacy_cpu(img, sam3_cats, landmark_fn, skin_mask_fn):
+    lm = landmark_fn(img) if (landmark_fn is not None and "blackheads" in sam3_cats) else None
+    skin = (skin_mask_fn(img) if (lm is None and skin_mask_fn is not None
+                                  and "blackheads" in sam3_cats) else None)
+    return lm, skin
+
+
+def _postprocess_metric_sam3(img, prompt, conf, result, lm, skin):
+    """SAM3 原始结果 → metric raw 条目（阈值过滤 / 黑头 / CIELAB）。"""
+    if result is None:
+        return None
+    if result.get("status") == "no_face":
+        return {"no_face": True}
+    if result.get("status") in ("error", "busy"):
+        return None
+    sel = [i for i in range(len(result["scores"])) if result["scores"][i] >= conf]
+    if prompt == "speckle" and sel:
+        kept, stats = filter_speckle_redness(
+            np.asarray(img), result["boxes"][sel], result["scores"][sel], result["masks"][sel])
+        sel = [sel[i] for i in kept]
+        return {"boxes": result["boxes"][sel], "scores": result["scores"][sel],
+                "masks": result["masks"][sel], "cielab": stats}
+    if prompt == "blackheads" and sel and (lm is not None or skin is not None):
+        kept, bh_stats = filter_blackheads(
+            np.asarray(img), result["boxes"][sel], result["scores"][sel], result["masks"][sel],
+            lm, skin)
+        sel = [sel[i] for i in kept]
+        return {"boxes": result["boxes"][sel], "scores": result["scores"][sel],
+                "masks": result["masks"][sel], "blackhead_filter": bh_stats}
+    return {"boxes": result["boxes"][sel], "scores": result["scores"][sel],
+            "masks": result["masks"][sel]}
+
+
+def _run_wrinkle_metric(img, wrinkle_segment_fn):
+    if wrinkle_segment_fn is None:
+        return None
+    rw = wrinkle_segment_fn(img, "wrinkles")
+    return {"line_mask": rw["masks"][0] if rw["masks"].size else None,
+            "n_curves": rw["n_curves"],
+            "zone_curves": rw.get("zone_curves", {})}
+
+
+def _analyze_metric_batch(images, segment_fn, wrinkle_segment_fn, landmark_fn,
+                          queue=None, queue_timeout=DEFAULT_QUEUE_TIMEOUT,
+                          skin_mask_fn=None):
+    """跨图流水线：CPU（关键点/皱纹）并行，SAM3 GPU 按图按 stage 串行，后处理并行。"""
+    n = len(images)
+    timeout = _queue_timeout_for(n, queue_timeout)
+    landmarks = [None] * n
+    skins = [None] * n
+    wrinkle_raw = [None] * n
+    gpu_raw = [{} for _ in range(n)]
+
+    def run_prep(i):
+        try:
+            landmarks[i], skins[i] = _prep_metric_cpu(images[i], landmark_fn, skin_mask_fn)
+        except Exception:  # noqa: BLE001
+            landmarks[i], skins[i] = None, None
+
+    def run_wrinkle(i):
+        try:
+            wrinkle_raw[i] = _run_wrinkle_metric(images[i], wrinkle_segment_fn)
+        except Exception:  # noqa: BLE001
+            wrinkle_raw[i] = None
+
+    def run_gpu():
+        acquired = False
+        if queue is not None:
+            if queue.acquire(timeout) != "acquired":
+                for i in range(n):
+                    for key in _METRIC_SAM3_KEYS:
+                        gpu_raw[i][key] = None
+                return
+            acquired = True
+        try:
+            for i in range(n):
+                img = images[i]
+                for prompt, key in _METRIC_SAM3_STAGES:
+                    conf = threshold_for_prompt(prompt)
+                    try:
+                        gpu_raw[i][key] = segment_fn(img, prompt, conf)
+                    except Exception:  # noqa: BLE001
+                        gpu_raw[i][key] = {"status": "error"}
+        finally:
+            if acquired:
+                queue.release()
+
+    workers = max(2, n * 2 + 1)
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        futs = [ex.submit(run_gpu)]
+        for i in range(n):
+            futs.append(ex.submit(run_prep, i))
+            futs.append(ex.submit(run_wrinkle, i))
+        for fut in futs:
+            fut.result()
+
+    def build_one(i):
+        img = images[i]
+        w, h = img.size
+        lm, skin = landmarks[i], skins[i]
+        raw = {"wrinkle": wrinkle_raw[i]}
+        for prompt, key in _METRIC_SAM3_STAGES:
+            conf = threshold_for_prompt(prompt)
+            try:
+                raw[key] = _postprocess_metric_sam3(
+                    img, prompt, conf, gpu_raw[i].get(key), lm, skin)
+            except Exception:  # noqa: BLE001
+                raw[key] = None
+        try:
+            return build_metric_records(img, raw, lm, w, h, photo_index=i)
+        except Exception:  # noqa: BLE001
+            failed = {k: None for k in ["blackhead", "wrinkle", "speckle", "acne",
+                                        "black_rim_of_eye"]}
+            return build_metric_records(img, failed, lm, w, h, photo_index=i)
+
+    with ThreadPoolExecutor(max_workers=max(1, n)) as ex:
+        per_image = list(ex.map(build_one, range(n)))
+    records = []
+    for recs in per_image:
+        records.extend(recs)
+    return records
+
+
+def _analyze_legacy_batch(images, names, categories, segment_fn, wrinkle_segment_fn,
+                          overlay_max_edge, overlay_quality, queue=None,
+                          queue_timeout=DEFAULT_QUEUE_TIMEOUT, landmark_fn=None,
+                          skin_mask_fn=None):
+    """legacy 跨图流水线；返回与上传顺序一致的 per-image 类别 dict 列表。"""
+    sam3_cats = [c for c in categories if not is_wrinkle(c)]
+    sam3_cats = sorted(sam3_cats, key=lambda c: _SAM3_STAGE_ORDER.get(c, 3))
+    wrinkle_cats = [c for c in categories if is_wrinkle(c)]
+    n = len(images)
+    timeout = _queue_timeout_for(n, queue_timeout)
+    landmarks = [None] * n
+    skins = [None] * n
+    gpu_raw = [{} for _ in range(n)]
+    wrinkle_raw = [{} for _ in range(n)]
+
+    def run_prep(i):
+        try:
+            landmarks[i], skins[i] = _prep_legacy_cpu(
+                images[i], sam3_cats, landmark_fn, skin_mask_fn)
+        except Exception:  # noqa: BLE001
+            landmarks[i], skins[i] = None, None
+
+    def run_wrinkles(i):
+        for c in wrinkle_cats:
+            try:
+                wrinkle_raw[i][c] = wrinkle_segment_fn(images[i], c)
+            except Exception as exc:  # noqa: BLE001
+                wrinkle_raw[i][c] = {"status": "error", "detail": str(exc)}
+
+    def run_gpu():
+        if not sam3_cats:
+            return
+        acquired = False
+        if queue is not None:
+            status = queue.acquire(timeout)
+            if status != "acquired":
+                detail = ("server busy / queue timeout" if status == "timeout"
+                          else "queue full")
+                for i in range(n):
+                    for c in sam3_cats:
+                        gpu_raw[i][c] = {"status": "busy", "detail": detail}
+                return
+            acquired = True
+        try:
+            for i in range(n):
+                for c in sam3_cats:
+                    conf = threshold_for_prompt(c)
+                    try:
+                        gpu_raw[i][c] = (conf, segment_fn(images[i], c, conf))
+                    except Exception as exc:  # noqa: BLE001
+                        gpu_raw[i][c] = {"status": "error", "detail": str(exc)}
+        finally:
+            if acquired:
+                queue.release()
+
+    workers = max(2, n * 2 + 1)
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        futs = []
+        if sam3_cats:
+            futs.append(ex.submit(run_gpu))
+        for i in range(n):
+            if "blackheads" in sam3_cats:
+                futs.append(ex.submit(run_prep, i))
+            if wrinkle_cats:
+                futs.append(ex.submit(run_wrinkles, i))
+        for fut in futs:
+            fut.result()
+
+    def finalize_one(i):
+        img, name = images[i], names[i]
+        results = {}
+        for c in sam3_cats:
+            item = gpu_raw[i].get(c)
+            if isinstance(item, dict) and item.get("status") in ("busy", "error"):
+                results[c] = item
+                continue
+            try:
+                conf, raw = item
+                results[c] = _finalize_sam3_result(
+                    img, c, conf, raw, name, overlay_max_edge, overlay_quality,
+                    landmarks[i] if c == "blackheads" else None,
+                    skins[i] if c == "blackheads" else None)
+            except Exception as exc:  # noqa: BLE001
+                results[c] = {"status": "error", "detail": str(exc)}
+        for c in wrinkle_cats:
+            raw = wrinkle_raw[i].get(c)
+            if isinstance(raw, dict) and raw.get("status") == "error" and "masks" not in raw:
+                results[c] = raw
+                continue
+            try:
+                results[c] = _finalize_wrinkle_result(
+                    img, c, raw, name, overlay_max_edge, overlay_quality)
+            except Exception as exc:  # noqa: BLE001
+                results[c] = {"status": "error", "detail": str(exc)}
+        return results
+
+    with ThreadPoolExecutor(max_workers=max(1, n)) as ex:
+        return list(ex.map(finalize_one, range(n)))
 
 
 def _analyze_sync(img, categories, segment_fn, wrinkle_segment_fn, name,
                   overlay_max_edge, overlay_quality, queue=None,
                   queue_timeout=DEFAULT_QUEUE_TIMEOUT, landmark_fn=None,
                   skin_mask_fn=None):
-    """SAM3 链（顺序，走共享准入队列）+ 皱纹（CPU 并行）；汇合各类结果。"""
-    from concurrent.futures import ThreadPoolExecutor
-    sam3_cats = [c for c in categories if not is_wrinkle(c)]
-    sam3_cats = sorted(sam3_cats, key=lambda c: _SAM3_STAGE_ORDER.get(c, 3))
-    wrinkle_cats = [c for c in categories if is_wrinkle(c)]
-
-    lm = landmark_fn(img) if (landmark_fn is not None and "blackheads" in sam3_cats) else None
-    skin = skin_mask_fn(img) if (lm is None and skin_mask_fn is not None and "blackheads" in sam3_cats) else None
-
-    sam3_results = {}
-    wrinkle_results = {}
-
-    def run_sam3_chain():
-        acquired = False
-        if queue is not None:
-            status = queue.acquire(queue_timeout)
-            if status != "acquired":
-                for c in sam3_cats:
-                    sam3_results[c] = {"status": "busy",
-                                       "detail": "server busy / queue timeout" if status == "timeout" else "queue full"}
-                return
-            acquired = True
-        try:
-            for c in sam3_cats:
-                conf = threshold_for_prompt(c)
-                raw = segment_fn(img, c, conf)
-                sam3_results[c] = _finalize_sam3_result(
-                    img, c, conf, raw, name, overlay_max_edge, overlay_quality,
-                    lm if c == "blackheads" else None,
-                    skin if c == "blackheads" else None)
-        finally:
-            if acquired:
-                queue.release()
-
-    def run_wrinkles():
-        for c in wrinkle_cats:
-            raw = wrinkle_segment_fn(img, c)
-            wrinkle_results[c] = _finalize_wrinkle_result(img, c, raw, name,
-                                                          overlay_max_edge, overlay_quality)
-
-    if sam3_cats and wrinkle_cats:
-        with ThreadPoolExecutor(max_workers=2) as ex:
-            f1 = ex.submit(run_sam3_chain)
-            f2 = ex.submit(run_wrinkles)
-            f1.result(); f2.result()
-    elif sam3_cats:
-        run_sam3_chain()
-    elif wrinkle_cats:
-        run_wrinkles()
-
-    return {**sam3_results, **wrinkle_results}
+    """单图 legacy 入口，内部走跨图流水线（N=1）。"""
+    return _analyze_legacy_batch(
+        [img], [name], categories, segment_fn, wrinkle_segment_fn,
+        overlay_max_edge, overlay_quality, queue, queue_timeout,
+        landmark_fn, skin_mask_fn)[0]
 
 
 def _analyze_metric_sync(img, segment_fn, wrinkle_segment_fn, landmark_fn,
                          queue=None, queue_timeout=DEFAULT_QUEUE_TIMEOUT,
                          skin_mask_fn=None):
-    """采集 5 项 metric 的原始检测结果，转成 metric record 列表。"""
-    from concurrent.futures import ThreadPoolExecutor
-    w, h = img.size
-    lm = landmark_fn(img) if landmark_fn is not None else None
-    skin = skin_mask_fn(img) if (lm is None and skin_mask_fn is not None) else None
-
-    raw = {}
-
-    def run_sam3():
-        acquired = False
-        if queue is not None:
-            if queue.acquire(queue_timeout) != "acquired":
-                for key in ["blackhead", "speckle", "acne", "black_rim_of_eye"]:
-                    raw[key] = None
-                return
-            acquired = True
-        try:
-            for prompt, key in [("blackheads", "blackhead"), ("speckle", "speckle"),
-                                ("dark_circles", "black_rim_of_eye"), ("acne", "acne")]:
-                conf = threshold_for_prompt(prompt)
-                r = segment_fn(img, prompt, conf)
-                if r.get("status") == "no_face":
-                    raw[key] = {"no_face": True}
-                    continue
-                sel = [i for i in range(len(r["scores"])) if r["scores"][i] >= conf]
-                if prompt == "speckle" and sel:
-                    kept, stats = filter_speckle_redness(
-                        np.asarray(img), r["boxes"][sel], r["scores"][sel], r["masks"][sel])
-                    sel = [sel[i] for i in kept]
-                    raw[key] = {"boxes": r["boxes"][sel], "scores": r["scores"][sel],
-                                "masks": r["masks"][sel], "cielab": stats}
-                elif prompt == "blackheads" and sel and (lm is not None or skin is not None):
-                    kept, bh_stats = filter_blackheads(
-                        np.asarray(img), r["boxes"][sel], r["scores"][sel], r["masks"][sel],
-                        lm, skin)
-                    sel = [sel[i] for i in kept]
-                    raw[key] = {"boxes": r["boxes"][sel], "scores": r["scores"][sel],
-                                "masks": r["masks"][sel], "blackhead_filter": bh_stats}
-                else:
-                    raw[key] = {"boxes": r["boxes"][sel], "scores": r["scores"][sel],
-                                "masks": r["masks"][sel]}
-        finally:
-            if acquired:
-                queue.release()
-
-    def run_wrinkle():
-        if wrinkle_segment_fn is None:
-            raw["wrinkle"] = None
-            return
-        rw = wrinkle_segment_fn(img, "wrinkles")
-        raw["wrinkle"] = {"line_mask": rw["masks"][0] if rw["masks"].size else None,
-                          "n_curves": rw["n_curves"],
-                          "zone_curves": rw.get("zone_curves", {})}
-
-    with ThreadPoolExecutor(max_workers=2) as ex:
-        f1 = ex.submit(run_sam3)
-        f2 = ex.submit(run_wrinkle)
-        f1.result(); f2.result()
-
-    return build_metric_records(img, raw, lm, w, h)
+    """单图 metric 入口，内部走跨图流水线（N=1）。"""
+    return _analyze_metric_batch(
+        [img], segment_fn, wrinkle_segment_fn, landmark_fn,
+        queue, queue_timeout, skin_mask_fn)
 
 
 def create_app(segment_fn: Callable, *, wrinkle_segment_fn: Optional[Callable] = None,
@@ -372,7 +534,8 @@ def create_app(segment_fn: Callable, *, wrinkle_segment_fn: Optional[Callable] =
                overlay_max_edge: int = DEFAULT_OVERLAY_MAX_EDGE,
                overlay_quality: int = DEFAULT_OVERLAY_QUALITY,
                max_queue: int = DEFAULT_MAX_QUEUE,
-               queue_timeout: float = DEFAULT_QUEUE_TIMEOUT) -> FastAPI:
+               queue_timeout: float = DEFAULT_QUEUE_TIMEOUT,
+               max_images: int = DEFAULT_MAX_IMAGES) -> FastAPI:
     app = FastAPI(title="SAM3FT-001 segmentation API")
     # 有界 FIFO 准入队列：SAM3 串行（/segment 与 /analyze 共用），皱纹 CPU 不占队列
     queue = BoundedRequestQueue(max_queue)
@@ -453,7 +616,6 @@ def create_app(segment_fn: Callable, *, wrinkle_segment_fn: Optional[Callable] =
 
     @app.post("/analyze")
     async def analyze(request: Request,
-                      file: Optional[UploadFile] = File(None),
                       categories: str = Form("all"),
                       format: str = Form("metric")):
         # 鉴权 + 校验（与 /segment 同）
@@ -462,32 +624,40 @@ def create_app(segment_fn: Callable, *, wrinkle_segment_fn: Optional[Callable] =
             if not provided or provided != api_key:
                 raise HTTPException(status_code=401,
                                     detail="invalid or missing X-API-Key")
-        if file is None:
+
+        uploads = await _collect_analyze_uploads(request)
+        if not uploads:
             raise HTTPException(status_code=400, detail="file is required")
+        if len(uploads) > max_images:
+            raise HTTPException(
+                status_code=400,
+                detail=f"too many files: {len(uploads)} exceeds max {max_images}")
 
         cats = [c.strip() for c in categories.split(",") if c.strip()]
         if not cats or "all" in cats:
             cats = list(_ALL_CATEGORIES)
 
-        data = await file.read(max_bytes + 1) if max_bytes else await file.read()
-        if not data:
-            raise HTTPException(status_code=400, detail="empty file")
-        if max_bytes and len(data) > max_bytes:
-            raise HTTPException(status_code=413,
-                                detail=f"file exceeds {max_bytes} bytes")
-        img = _open_rgb(data)
+        images, names = [], []
+        for upload in uploads:
+            img, name = await _decode_upload(upload, max_bytes)
+            images.append(img)
+            names.append(name)
 
-        # 批量端点自管并发（不使用 /segment 的 sem）；SAM3 链走共享准入队列，皱纹线程并行
+        # 多图一次请求占 1 个队列槽；CPU 跨图并行，SAM3 GPU 仍按图串行
         if format == "legacy":
-            results = await run_in_threadpool(
-                _analyze_sync, img, cats, segment_fn, wrinkle_segment_fn,
-                file.filename or "image", overlay_max_edge, overlay_quality,
+            per_image = await run_in_threadpool(
+                _analyze_legacy_batch, images, names, cats, segment_fn,
+                wrinkle_segment_fn, overlay_max_edge, overlay_quality,
                 queue, queue_timeout, landmark_fn, skin_mask_fn)
-            return {"results": results}
-        # metric 结构（主输出）
+            if len(images) == 1:
+                return {"results": per_image[0]}
+            return {"results": [
+                {"photo_index": i, "name": names[i], "results": per_image[i]}
+                for i in range(len(images))
+            ]}
         records = await run_in_threadpool(
-            _analyze_metric_sync, img, segment_fn, wrinkle_segment_fn, landmark_fn,
-            queue, queue_timeout, skin_mask_fn)
+            _analyze_metric_batch, images, segment_fn, wrinkle_segment_fn,
+            landmark_fn, queue, queue_timeout, skin_mask_fn)
         return {"model_version": MODEL_VERSION, "results": records}
 
     return app
